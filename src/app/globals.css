@@ -1,0 +1,273 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,700&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,600&family=Great+Vibes&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+@import "tailwindcss";
+
+/* ========================================
+   WEDDINGCRAFT - LUXURY DESIGN SYSTEM v2
+   ======================================== */
+
+@theme inline {
+  /* Premium Wedding Color Palette */
+  --color-gold: #D4AF37;
+  --color-gold-light: #E5C76B;
+  --color-gold-dark: #B8941E;
+
+  --color-maroon: #722F37;
+  --color-maroon-light: #8B3A43;
+  --color-maroon-dark: #5A242B;
+
+  --color-rose-gold: #B76E79;
+  --color-rose-gold-light: #D4A0A7;
+
+  --color-ivory: #FFFDF0;
+  --color-ivory-light: #FFFEF5;
+  --color-ivory-dark: #F5F0D0;
+
+  --color-dark-gray: #2C2C2C;
+  --color-muted-gray: #777777;
+
+  /* Shadows */
+  --shadow-gold: 0 10px 30px -10px rgba(212, 175, 55, 0.25);
+  --shadow-maroon: 0 10px 30px -10px rgba(114, 47, 55, 0.15);
+  --shadow-luxury: 0 20px 40px -15px rgba(44, 44, 44, 0.08);
+  --shadow-glass: 0 8px 32px 0 rgba(114, 47, 55, 0.05);
+
+  /* Font Families */
+  --font-heading: 'Playfair Display', 'Georgia', serif;
+  --font-subheading: 'Cormorant Garamond', 'Georgia', serif;
+  --font-script: 'Great Vibes', cursive;
+  --font-body: 'Inter', system-ui, sans-serif;
+
+  /* Animation */
+  --ease-luxury: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ========================================
+   BASE STYLES
+   ======================================== */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--color-dark-gray);
+  background-color: var(--color-ivory);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Typography Styles */
+.font-heading { font-family: var(--font-heading); }
+.font-subheading { font-family: var(--font-subheading); }
+.font-script { font-family: var(--font-script); }
+
+h1, h2, h3, h4 {
+  font-family: var(--font-heading);
+  letter-spacing: -0.02em;
+}
+
+/* ========================================
+   LUXURY UTILITIES
+   ======================================== */
+
+/* Luxury Dividers */
+.luxury-divider {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  justify-content: center;
+}
+
+.luxury-divider::before,
+.luxury-divider::after {
+  content: '';
+  height: 1px;
+  width: 80px;
+  background: linear-gradient(90deg, transparent, var(--color-gold), transparent);
+}
+
+/* Glassmorphism Panels */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(212, 175, 55, 0.15);
+  box-shadow: var(--shadow-luxury);
+}
+
+.glass-panel-dark {
+  background: rgba(26, 26, 46, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* ========================================
+   ANIMATIONS
+   ======================================== */
+
+@keyframes float-gentle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(212, 175, 55, 0.4); }
+  50% { box-shadow: 0 0 0 10px rgba(212, 175, 55, 0); }
+}
+
+@keyframes slide-in-bottom {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.animate-float-gentle {
+  animation: float-gentle 4s ease-in-out infinite;
+}
+
+.animate-shimmer {
+  animation: shimmer 2.5s linear infinite;
+  background: linear-gradient(90deg, transparent 25%, rgba(255,255,255,0.3) 50%, transparent 75%);
+  background-size: 200% 100%;
+}
+
+.animate-slide-in {
+  animation: slide-in-bottom 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-in {
+  animation: fade-in 0.5s ease both;
+}
+
+/* ========================================
+   SCROLLBAR
+   ======================================== */
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(114, 47, 55, 0.02);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(183, 110, 121, 0.3);
+  border-radius: 99px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(183, 110, 121, 0.5);
+}
+
+/* ========================================
+   EDITOR SPECIFIC STYLES
+   ======================================== */
+
+/* Canvas wrapper */
+.canvas-workspace {
+  background-color: #E8E4D8;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(114, 47, 55, 0.08) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+/* Properties panel inputs */
+.prop-input {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  background: white;
+  border: 1px solid rgba(212, 175, 55, 0.2);
+  border-radius: 0.625rem;
+  font-size: 0.75rem;
+  color: #2C2C2C;
+  transition: all 0.2s;
+  outline: none;
+}
+
+.prop-input:focus {
+  border-color: #722F37;
+  box-shadow: 0 0 0 3px rgba(114, 47, 55, 0.1);
+}
+
+/* Sidebar tab active state */
+.sidebar-tab-active {
+  background: rgba(114, 47, 55, 0.08);
+  color: #722F37;
+  border: 1px solid rgba(114, 47, 55, 0.12);
+}
+
+/* Mobile bottom toolbar */
+.mobile-toolbar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid rgba(212, 175, 55, 0.15);
+  padding: env(safe-area-inset-bottom);
+}
+
+/* Floating action button */
+.fab {
+  position: fixed;
+  z-index: 40;
+  border-radius: 9999px;
+  box-shadow: 0 8px 32px rgba(114, 47, 55, 0.3);
+}
+
+/* ========================================
+   CARD (PUBLIC VIEW) STYLES
+   ======================================== */
+
+.invitation-card-bg {
+  background: linear-gradient(135deg, #FFF5E6 0%, #FFF0F3 50%, #F5E6FF 100%);
+}
+
+/* ========================================
+   SELECTION STYLES
+   ======================================== */
+
+::selection {
+  background: rgba(183, 110, 121, 0.2);
+  color: #2C2C2C;
+}
+
+/* ========================================
+   FORM ELEMENTS
+   ======================================== */
+
+input[type="color"] {
+  -webkit-appearance: none;
+  appearance: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+input[type="range"] {
+  accent-color: #722F37;
+}
+
+input[type="date"] {
+  color-scheme: light;
+}

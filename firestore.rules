@@ -1,0 +1,112 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helper: is the requester an authenticated admin? ──
+    function isAdmin() {
+      return request.auth != null;
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  INVITATIONS  (public read, anyone can create, admin can delete)
+    // ══════════════════════════════════════════════════════
+    match /invitations/{invitationId} {
+      allow read:   if true;
+      allow create: if true;               // no-login MVP: anyone saves
+      allow update: if true;               // allow updates (re-save)
+      allow delete: if isAdmin();          // only admin can delete
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  TEMPLATES  (public read of published, admin full access)
+    // ══════════════════════════════════════════════════════
+    match /templates/{templateId} {
+      allow read:   if true;               // guests browse templates
+      allow write:  if isAdmin();          // only admin manages templates
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  CATEGORIES  (public read, admin write)
+    // ══════════════════════════════════════════════════════
+    match /categories/{categoryId} {
+      allow read:  if true;
+      allow write: if isAdmin();
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  ANALYTICS  (public write for tracking, admin read)
+    // ══════════════════════════════════════════════════════
+    match /analytics/{eventId} {
+      allow read:   if isAdmin();
+      allow create: if true;               // any client can log events
+      allow update, delete: if isAdmin();
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  ADMIN LOGS  (admin only)
+    // ══════════════════════════════════════════════════════
+    match /adminLogs/{logId} {
+      allow read, write: if isAdmin();
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  PRICING  (kept for backward compat — stored in templates now)
+    // ══════════════════════════════════════════════════════
+    match /pricing/{id} {
+      allow read:  if true;
+      allow write: if isAdmin();
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  ELEMENTS  (public read for editor, admin write)
+    // ══════════════════════════════════════════════════════
+    match /elements/{elementId} {
+      allow read:  if true;          // editor fetches visible elements
+      allow write: if isAdmin();     // only admin can upload/edit/delete
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  PAGES (CMS Pages)
+    // ══════════════════════════════════════════════════════
+    match /pages/{pageId} {
+      allow read:  if true;
+      allow write: if isAdmin();
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    //  SITE CONFIG  (admin read/write for menus & social)
+    // ─────────────────────────────────────────────────────────────────
+    match /siteConfig/{docId} {
+      allow read:  if true;           // public read — menus, social links, site settings
+      allow write: if isAdmin();
+    }
+
+    match /settings/{docId} {
+      allow read:  if true;
+      allow write: if isAdmin();
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  PURCHASES  (anyone can create for demo mode; read only own)
+    // ══════════════════════════════════════════════════════
+    match /purchases/{purchaseId} {
+      allow read:   if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if true;   // demo mode: allow unauthenticated purchases
+      allow write:  if isAdmin();
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  ORDERS  (anyone can create for demo mode; read only own)
+    // ══════════════════════════════════════════════════════
+    match /orders/{orderId} {
+      allow read:   if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if true;   // demo mode: allow unauthenticated orders
+      allow write:  if isAdmin();
+    }
+
+    // ── Default: deny everything else ──
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

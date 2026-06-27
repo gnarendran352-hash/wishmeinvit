@@ -1,0 +1,79 @@
+"use client";
+import React, { useEffect, useRef } from "react";
+import * as fabric from "fabric";
+import { loadGoogleFont } from "@/lib/fonts";
+
+interface StaticCanvasPreviewProps {
+  canvasJSON: any;
+}
+
+export default function StaticCanvasPreview({ canvasJSON }: StaticCanvasPreviewProps) {
+  const canvasElRef = useRef<HTMLCanvasElement>(null);
+  const fabricRef = useRef<fabric.StaticCanvas | null>(null);
+
+  useEffect(() => {
+    if (!canvasElRef.current) return;
+    if (fabricRef.current) {
+      fabricRef.current.dispose();
+    }
+
+    let parsed: any;
+    try {
+      parsed = typeof canvasJSON === "string" ? JSON.parse(canvasJSON) : canvasJSON;
+    } catch (e) {
+      return;
+    }
+
+    const originalW = parsed.width || 1500;
+    const originalH = parsed.height || 2100;
+
+    const targetW = 300;
+    const scale = targetW / originalW;
+    const targetH = Math.round(originalH * scale);
+
+    const canvas = new fabric.StaticCanvas(canvasElRef.current, {
+      width: targetW,
+      height: targetH,
+      renderOnAddRemove: false,
+    });
+    fabricRef.current = canvas;
+
+    if (Array.isArray(parsed.objects)) {
+      parsed.objects = parsed.objects.map((obj: any) => ({
+        ...obj,
+        type: typeof obj.type === "string" ? obj.type.toLowerCase() : obj.type,
+      }));
+    }
+
+    // Load fonts dynamically so text doesn't default to Times New Roman
+    const fontPromises: Promise<void>[] = [];
+    if (Array.isArray(parsed.objects)) {
+      parsed.objects.forEach((obj: any) => {
+        if (obj.fontFamily) fontPromises.push(loadGoogleFont(obj.fontFamily));
+      });
+    }
+
+    Promise.all(fontPromises).then(() => {
+      canvas.loadFromJSON(parsed).then(() => {
+        // Fabric overrides width/height when loading from JSON, we MUST enforce the scaled dimensions
+        canvas.setDimensions({ width: targetW, height: targetH });
+        canvas.setZoom(scale);
+        if (parsed.background) canvas.backgroundColor = parsed.background;
+        
+        // Wait a tiny bit for custom fonts/images to apply before final render
+        setTimeout(() => canvas.renderAll(), 100);
+      }).catch(err => console.error("Failed to render canvas JSON:", err));
+    });
+
+    return () => {
+      canvas.dispose();
+      fabricRef.current = null;
+    };
+  }, [canvasJSON]);
+
+  return (
+    <div className="absolute inset-0 w-full h-full overflow-hidden flex items-center justify-center">
+      <canvas ref={canvasElRef} className="w-full h-full object-cover" />
+    </div>
+  );
+}

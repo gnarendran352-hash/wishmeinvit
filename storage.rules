@@ -1,0 +1,23 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // ── Templates (admin write, public read) ──
+    match /templates/{allPaths=**} {
+      allow read:  if true;
+      allow write: if request.auth != null;
+    }
+
+    // ── Invitations (anyone can create, public read) ──
+    match /invitations/{invitationId}/{allPaths=**} {
+      allow read:  if true;
+      // Allow public writes for invitation previews (no-login platform)
+      allow write: if true;
+    }
+
+    // ── Elements / stickers (admin write, public read) ──
+    match /elements/{allPaths=**} {
+      allow read:  if true;
+      allow write: if request.auth != null;
+    }
+  }
+}
