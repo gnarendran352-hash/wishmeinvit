@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, limit, query } from 'firebase/firestore';
-import { supabase } from '@/lib/supabaseTemplates';
+import { supabase } from '@/lib/supabase';
 
 export async function GET() {
   // A list of environment variables we expect to exist in production
@@ -32,7 +32,7 @@ export async function GET() {
     if (val) {
       results[key] = {
         present: true,
-        maskedValue: val.length > 5 ? \`\${val.substring(0, 3)}***\${val.substring(val.length - 2)}\` : '***'
+        maskedValue: val.length > 5 ? `${val.substring(0, 3)}***${val.substring(val.length - 2)}` : '***'
       };
     } else {
       results[key] = {

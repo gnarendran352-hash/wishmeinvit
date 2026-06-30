@@ -49,7 +49,7 @@ export default function SystemDiagnosticsPage() {
 
   return (
     <div className="flex bg-[#FAFAFA] min-h-screen font-sans text-zinc-900 selection:bg-rose-100 selection:text-rose-900">
-      <AdminSidebar />
+      <AdminSidebar active="/admin/system-diagnostics" />
       <div className="flex-1 ml-64 p-8">
         <div className="max-w-6xl mx-auto">
           
@@ -91,7 +91,7 @@ export default function SystemDiagnosticsPage() {
                   <Database className="w-5 h-5 text-zinc-400" /> Database Connections
                 </h2>
                 <div className="space-y-3">
-                  <div className={\`p-4 rounded-xl border \${diagnostics.firestore.status === 'Connected successfully' ? 'bg-emerald-50 border-emerald-100' : 'bg-red-50 border-red-100'}\`}>
+                  <div className={`p-4 rounded-xl border ${diagnostics.firestore.status === 'Connected successfully' ? 'bg-emerald-50 border-emerald-100' : 'bg-red-50 border-red-100'}`}>
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="font-bold">Firestore / Firebase Auth</p>
@@ -102,7 +102,7 @@ export default function SystemDiagnosticsPage() {
                     </div>
                   </div>
                   
-                  <div className={\`p-4 rounded-xl border \${diagnostics.supabase.status === 'Connected successfully' ? 'bg-emerald-50 border-emerald-100' : 'bg-red-50 border-red-100'}\`}>
+                  <div className={`p-4 rounded-xl border ${diagnostics.supabase.status === 'Connected successfully' ? 'bg-emerald-50 border-emerald-100' : 'bg-red-50 border-red-100'}`}>
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="font-bold">Supabase PostgreSQL</p>
@@ -121,8 +121,8 @@ export default function SystemDiagnosticsPage() {
                   <h2 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
                     Environment Variables
                   </h2>
-                  <span className={\`px-3 py-1 text-xs font-bold rounded-full \${diagnostics.envVarsMissing === 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}\`}>
-                    {diagnostics.envVarsMissing === 0 ? 'All Set' : \`\${diagnostics.envVarsMissing} Missing\`}
+                  <span className={`px-3 py-1 text-xs font-bold rounded-full ${diagnostics.envVarsMissing === 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                    {diagnostics.envVarsMissing === 0 ? 'All Set' : `${diagnostics.envVarsMissing} Missing`}
                   </span>
                 </div>
                 

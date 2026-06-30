@@ -9,7 +9,7 @@ import {
   Eye, MessageSquare, QrCode, TrendingUp, Loader2, RefreshCw,
   Plus, Settings, Activity, Crown, Mail, ExternalLink,
   ChevronRight, Zap, Globe, Copy, Check, Layers, Menu, X,
-  Users, ArrowUpRight, ArrowDownRight, Sparkles, FileText, Navigation,
+  Users, ArrowUpRight, ArrowDownRight, Sparkles, FileText, Navigation, ShieldAlert,
 } from "lucide-react";
 import { getDashboardStats, getAdminLogs, getTopTemplates } from "@/lib/adminFirestore";
 import type { DashboardStats, AdminLog } from "@/lib/adminTypes";
