@@ -4,26 +4,21 @@ const fs = require('fs');
 const standaloneDir = path.join(__dirname, '.next', 'standalone');
 
 if (fs.existsSync(standaloneDir)) {
-  // Production: Run the highly optimized standalone Next.js server
   console.log('Starting Next.js Standalone server...');
   process.chdir(standaloneDir);
-  
-  // Do NOT force HOSTNAME. Phusion Passenger / Hostinger handles routing.
-  // Forcing 0.0.0.0 can crash Node.js if Passenger uses a Unix Socket.
-  
   require(path.join(standaloneDir, 'server.js'));
 } else {
-  // Fallback for local development if standalone hasn't been built
-  console.log('Standalone directory not found. Starting default Next.js server...');
+  console.log('Standalone directory not found. Starting standard production Next.js server...');
   const { createServer } = require('http');
   const { parse } = require('url');
   const next = require('next');
 
-  const dev = process.env.NODE_ENV !== 'production';
-  // If PORT is a Unix socket (string), we shouldn't pass a hostname.
+  // STRICTLY FORCE PRODUCTION MODE.
+  // If dev is true, Hostinger will crash due to Out of Memory.
+  const dev = false; 
   const port = process.env.PORT || 3000;
   
-  const app = next({ dev });
+  const app = next({ dev, dir: __dirname });
   const handle = app.getRequestHandler();
 
   app.prepare().then(() => {
