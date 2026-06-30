@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/postbuild.js",
+    "build": "node scripts/prebuild.js && next build && node scripts/postbuild.js",
     "start": "next start",
     "lint": "eslint"
   },
