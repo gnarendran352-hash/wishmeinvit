@@ -18,13 +18,14 @@ function copyRecursiveSync(src, dest) {
 }
 
 const nextStaticDir = path.join(__dirname, '..', '.next', 'static');
-const publicNextStaticDir = path.join(__dirname, '..', 'public', '_next', 'static');
+// WE COPY TO PROJECT ROOT _next/static, NOT public/_next/static
+const rootNextStaticDir = path.join(__dirname, '..', '_next', 'static');
 
 console.log('--- Hostinger Post-Build Script ---');
 if (fs.existsSync(nextStaticDir)) {
-  console.log(`Copying .next/static to public/_next/static...`);
-  copyRecursiveSync(nextStaticDir, publicNextStaticDir);
-  console.log('Successfully copied static assets to public directory for Hostinger deployment.');
+  console.log(`Copying .next/static to _next/static in project root...`);
+  copyRecursiveSync(nextStaticDir, rootNextStaticDir);
+  console.log('Successfully copied static assets to project root for Hostinger deployment.');
 } else {
   console.log('.next/static directory not found. Skipping copy.');
 }

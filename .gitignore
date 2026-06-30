@@ -61,4 +61,4 @@ Thumbs.db
 
 
 # Ignore copied next assets for Hostinger deployment
-/public/_next
+/_next

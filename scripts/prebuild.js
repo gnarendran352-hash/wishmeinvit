@@ -1,13 +1,13 @@
 const fs = require('fs');
 const path = require('path');
 
-const publicNextDir = path.join(__dirname, '..', 'public', '_next');
+const rootNextDir = path.join(__dirname, '..', '_next');
 
 console.log('--- Hostinger Pre-Build Cleanup ---');
-if (fs.existsSync(publicNextDir)) {
-  console.log(`Cleaning up old public/_next directory to prevent Next.js build conflict...`);
-  fs.rmSync(publicNextDir, { recursive: true, force: true });
-  console.log('Successfully cleaned up public/_next');
+if (fs.existsSync(rootNextDir)) {
+  console.log(`Cleaning up old _next directory in root to prevent caching issues...`);
+  fs.rmSync(rootNextDir, { recursive: true, force: true });
+  console.log('Successfully cleaned up _next');
 } else {
-  console.log('No public/_next directory found. Safe to proceed with build.');
+  console.log('No _next directory found in root. Safe to proceed with build.');
 }
