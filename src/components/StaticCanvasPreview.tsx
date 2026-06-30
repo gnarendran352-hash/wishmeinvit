@@ -53,19 +53,26 @@ export default function StaticCanvasPreview({ canvasJSON }: StaticCanvasPreviewP
       });
     }
 
+    let isDisposed = false;
+
     Promise.all(fontPromises).then(() => {
+      if (isDisposed) return;
       canvas.loadFromJSON(parsed).then(() => {
+        if (isDisposed) return;
         // Fabric overrides width/height when loading from JSON, we MUST enforce the scaled dimensions
         canvas.setDimensions({ width: targetW, height: targetH });
         canvas.setZoom(scale);
         if (parsed.background) canvas.backgroundColor = parsed.background;
         
         // Wait a tiny bit for custom fonts/images to apply before final render
-        setTimeout(() => canvas.renderAll(), 100);
+        setTimeout(() => {
+          if (!isDisposed) canvas.renderAll();
+        }, 100);
       }).catch(err => console.error("Failed to render canvas JSON:", err));
     });
 
     return () => {
+      isDisposed = true;
       canvas.dispose();
       fabricRef.current = null;
     };

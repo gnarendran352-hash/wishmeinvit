@@ -22,7 +22,8 @@ service cloud.firestore {
     // ══════════════════════════════════════════════════════
     match /templates/{templateId} {
       allow read:   if true;               // guests browse templates
-      allow write:  if isAdmin();          // only admin manages templates
+      allow read:  if true;
+      allow write: if true;
     }
 
     // ══════════════════════════════════════════════════════
@@ -68,7 +69,7 @@ service cloud.firestore {
     // ══════════════════════════════════════════════════════
     //  PAGES (CMS Pages)
     // ══════════════════════════════════════════════════════
-    match /pages/{pageId} {
+    match /pages/{document=**} {
       allow read:  if true;
       allow write: if isAdmin();
     }
@@ -79,6 +80,10 @@ service cloud.firestore {
     match /siteConfig/{docId} {
       allow read:  if true;           // public read — menus, social links, site settings
       allow write: if isAdmin();
+    }
+
+    match /counters/{docId} {
+      allow read, write: if true;
     }
 
     match /settings/{docId} {

@@ -1,15 +1,20 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
+import SiteHeader from "@/components/SiteHeader";
+import SiteFooter from "@/components/SiteFooter";
+import { getSiteConfig } from "@/lib/firestore";
+import type { SiteConfig } from "@/lib/types";
 import { Search, Sparkles, Eye, ArrowRight, Heart, X, Loader2, RefreshCw, Crown } from "lucide-react";
-import { TEMPLATES } from "@/lib/templates";
 import { TEMPLATE_CATEGORIES } from "@/lib/types";
 import type { TemplateCategory } from "@/lib/types";
 import { getPublishedTemplates } from "@/lib/adminFirestore";
 import type { FirestoreTemplate } from "@/lib/adminTypes";
 import StaticCanvasPreview from "@/components/StaticCanvasPreview";
+
 /* ── Unified template shape for rendering ── */
 interface DisplayTemplate {
   id: string;
@@ -25,17 +30,6 @@ interface DisplayTemplate {
   previewUrl?: string;
 }
 
-/* Convert local template to display shape */
-function localToDisplay(t: typeof TEMPLATES[0]): DisplayTemplate {
-  return {
-    id: t.id, name: t.name, category: t.category,
-    tags: t.tags ?? [], isPremium: (t as any).isPremium ?? t.tags?.includes("premium") ?? false, price: (t as any).price ?? 199, currency: (t as any).currency ?? "INR",
-    fromFirestore: false, fromSupabase: false,
-    thumbnailBase64: t.thumbnail || undefined,
-    previewUrl: t.thumbnail || undefined,
-  };
-}
-
 /* Convert Firestore template to display shape */
 function firestoreToDisplay(t: FirestoreTemplate): DisplayTemplate {
   return {
@@ -45,13 +39,26 @@ function firestoreToDisplay(t: FirestoreTemplate): DisplayTemplate {
   };
 }
 
-export default function TemplatesPage() {
+function TemplatesPageContent() {
+  const [config, setConfig] = useState<SiteConfig | null>(null);
   const [searchQuery,       setSearchQuery]       = useState("");
   const [selectedCategory, setSelectedCategory]   = useState<TemplateCategory | "all">("all");
   const [previewId,        setPreviewId]          = useState<string | null>(null);
   const [templates,        setTemplates]          = useState<DisplayTemplate[]>([]);
   const [loadingFS,        setLoadingFS]          = useState(true);
   const [purchasedIds,     setPurchasedIds]       = useState<Set<string>>(new Set());
+
+  const searchParams = useSearchParams();
+
+  // Pre-select category from URL param (?category=wedding)
+  useEffect(() => {
+    getSiteConfig().then(setConfig).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const cat = searchParams.get('category');
+    if (cat) setSelectedCategory(cat.toLowerCase() as any);
+  }, [searchParams]);
 
   /* ── Load purchased template IDs for the logged-in user ── */
   useEffect(() => {
@@ -103,7 +110,6 @@ export default function TemplatesPage() {
         const merged: DisplayTemplate[] = [
           ...supabaseDisplays,
           ...fsTemplates.map(firestoreToDisplay),
-          ...TEMPLATES.map(localToDisplay),
         ];
 
         // Deduplicate by ID (in case same template appears in multiple sources)
@@ -121,7 +127,7 @@ export default function TemplatesPage() {
 
   const filteredTemplates = useMemo(() => {
     return templates.filter((t) => {
-      const matchesCategory = selectedCategory === "all" || t.category === selectedCategory;
+      const matchesCategory = selectedCategory === "all" || t.category?.toLowerCase() === (selectedCategory as string).toLowerCase();
       const matchesSearch =
         t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (t.tags ?? []).some((tag) => tag.toLowerCase().includes(searchQuery.toLowerCase()));
@@ -142,20 +148,10 @@ export default function TemplatesPage() {
   }, [templates]);
 
   return (
-    <div className="min-h-screen overflow-x-hidden flex flex-col" style={{ background: "#fffaf8", fontFamily: "var(--font-body)", color: "#2b2b2b" }}>
+    <div className="min-h-screen flex flex-col" style={{ background: "#fffaf8", fontFamily: "var(--font-body)", color: "#2b2b2b", overflowX: "clip" }}>
 
       {/* ── NAVIGATION ── */}
-      <header className="sticky top-0 z-50 bg-white shadow-[0_2px_15px_rgba(0,0,0,0.04)]">
-        <div className="max-w-7xl mx-auto px-5 md:px-10 h-16 md:h-[70px] flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 group flex-shrink-0">
-            <img src="/logo.png" alt="Wish Me Invites" className="h-20 md:h-24 w-auto object-contain" />
-          </Link>
-          <nav className="flex items-center gap-4 md:gap-8 text-sm font-semibold">
-            <Link href="/" className="text-[#2b2b2b]/60 hover:text-[#ec4899] transition-colors hidden sm:block">Home</Link>
-            <Link href="/templates" className="text-[#ec4899] border-b-2 border-[#ec4899] pb-0.5">Templates</Link>
-          </nav>
-        </div>
-      </header>
+      <SiteHeader config={config as any} />
 
 
       {/* ── HERO ── */}
@@ -263,22 +259,7 @@ export default function TemplatesPage() {
                   let accentColor = isDark ? "#D4AF37" : "#722F37";
                   let textColor = isDark ? "#D4AF37" : "#722F37";
 
-                  let original: typeof TEMPLATES[0] | undefined;
-                  if (!template.fromFirestore && !template.fromSupabase) {
-                    original = TEMPLATES.find(t => t.id === template.id);
-                    if (original?.canvasJSON?.objects) {
-                      const bgObj = original.canvasJSON.objects.find((o: any) => o.name === "background");
-                      if (bgObj?.fill && typeof bgObj.fill === "string") bgColor = bgObj.fill;
 
-                      const borderObj = original.canvasJSON.objects.find((o: any) => o.name === "topBorder" || o.name === "innerFrame");
-                      if (borderObj && (borderObj.stroke || borderObj.fill)) {
-                        accentColor = (borderObj.stroke as string) || (borderObj.fill as string);
-                      }
-
-                      const textObj = original.canvasJSON.objects.find((o: any) => o.name === "names" || o.name === "invitationHeading");
-                      if (textObj?.fill && typeof textObj.fill === "string") textColor = textObj.fill;
-                    }
-                  }
 
                   return (
                     <motion.div layout key={template.id}
@@ -294,10 +275,6 @@ export default function TemplatesPage() {
                             alt={template.name}
                             className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                           />
-                        ) : original?.canvasJSON ? (
-                          <div className="absolute inset-0 w-full h-full transition-transform duration-500 group-hover:scale-105 pointer-events-none">
-                            <StaticCanvasPreview canvasJSON={original.canvasJSON} />
-                          </div>
                         ) : (
                           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4">
                             <div className="absolute inset-3 border rounded-xl pointer-events-none" style={{ borderColor: accentColor, opacity: 0.6 }} />
@@ -409,11 +386,31 @@ export default function TemplatesPage() {
               } p-10 flex flex-col justify-between relative overflow-hidden`}>
                 <div className="absolute inset-5 border border-[#D4AF37]/25 rounded-2xl pointer-events-none z-20" />
                 {(previewTemplate.thumbnailBase64 || previewTemplate.previewUrl) ? (
-                  <img src={previewTemplate.thumbnailBase64 || previewTemplate.previewUrl} alt={previewTemplate.name}
-                    className="absolute inset-0 w-full h-full object-cover rounded-3xl" />
-                ) : TEMPLATES.find(t => t.id === previewTemplate.id)?.canvasJSON ? (
+                  <div className="absolute inset-0 w-full h-full flex items-center justify-center bg-zinc-900/5">
+                    <img src={previewTemplate.thumbnailBase64 || previewTemplate.previewUrl} alt={previewTemplate.name}
+                      className="w-full h-full object-contain rounded-3xl" />
+                    {previewTemplate.isPremium && (
+                      <div className="absolute inset-0 z-30 pointer-events-none opacity-[0.08] overflow-hidden flex flex-wrap justify-center items-center gap-12 select-none rotate-[-30deg] scale-125">
+                        {Array.from({ length: 40 }).map((_, idx) => (
+                          <span key={idx} className="text-sm font-bold tracking-[0.2em] whitespace-nowrap text-zinc-900 uppercase">
+                            WISH ME INVITES
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (previewTemplate as any).canvasJSON ? (
                   <div className="absolute inset-0 w-full h-full rounded-3xl overflow-hidden pointer-events-none">
-                    <StaticCanvasPreview canvasJSON={TEMPLATES.find(t => t.id === previewTemplate.id)?.canvasJSON} />
+                    <StaticCanvasPreview canvasJSON={(previewTemplate as any).canvasJSON} />
+                    {previewTemplate.isPremium && (
+                      <div className="absolute inset-0 z-30 pointer-events-none opacity-[0.08] overflow-hidden flex flex-wrap justify-center items-center gap-12 select-none rotate-[-30deg] scale-125">
+                        {Array.from({ length: 40 }).map((_, idx) => (
+                          <span key={idx} className="text-sm font-bold tracking-[0.2em] whitespace-nowrap text-zinc-900 uppercase">
+                            WISH ME INVITES
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <>
@@ -476,6 +473,18 @@ export default function TemplatesPage() {
           </motion.div>
         )}
       </AnimatePresence>
+      <SiteFooter config={config as any} />
     </div>
+  );
+}
+export default function TemplatesPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center bg-[#fffaf8]">
+        <Loader2 className="w-8 h-8 text-[#722F37] animate-spin" />
+      </div>
+    }>
+      <TemplatesPageContent />
+    </Suspense>
   );
 }

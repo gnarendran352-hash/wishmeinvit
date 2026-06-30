@@ -1,556 +1,507 @@
-﻿"use client";
-import React, { useEffect, useState, useCallback } from "react";
+"use client";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AdminSidebar } from "../AdminDashboard";
 import {
-  getAllCmsPages,
-  softDeleteCmsPage,
-  restoreCmsPage,
-  permanentlyDeleteCmsPage,
-  publishCmsPage,
-  unpublishCmsPage,
-} from "@/lib/firestore";
-import type { CmsPage } from "@/lib/types";
+  getAllPages, deletePage, CmsPage, CmsPageType, CmsPageStatus,
+  seedDefaultPages, publishPage, unpublishPage, duplicatePage,
+} from "@/lib/cmsService";
 import {
-  Plus,
-  Search,
-  Trash2,
-  Eye,
-  Edit2,
-  Globe,
-  EyeOff,
-  RefreshCw,
-  Loader2,
-  FileText,
-  MoreVertical,
-  ExternalLink,
-  AlertCircle,
-  CheckCircle2,
-  Archive,
-  RotateCcw,
+  FileText, Plus, Edit, Trash2, Search, Loader2, Sparkles, ShieldAlert,
+  Globe, EyeOff, Copy, CheckSquare, Square, RefreshCw, Archive, Send,
+  ChevronDown, Filter, BarChart3, Eye, Clock, Calendar, Tag,
+  ExternalLink, AlertCircle,
 } from "lucide-react";
 
-type TabKey = "all" | "published" | "draft" | "archived" | "deleted";
+type FilterStatus = "all" | CmsPageStatus;
+type FilterType = "all" | CmsPageType;
 
-const TYPE_STYLES: Record<string, string> = {
-  static: "bg-blue-100 text-blue-700",
-  landing: "bg-purple-100 text-purple-700",
-  legal: "bg-amber-100 text-amber-700",
-  custom: "bg-pink-100 text-pink-700",
+const PAGE_TYPE_LABELS: Record<CmsPageType, { label: string; color: string }> = {
+  system:     { label: "System",     color: "bg-zinc-100 text-zinc-600" },
+  custom:     { label: "Custom",     color: "bg-blue-100 text-blue-700" },
+  legal:      { label: "Legal",      color: "bg-amber-100 text-amber-700" },
+  landing:    { label: "Landing",    color: "bg-purple-100 text-purple-700" },
+  marketing:  { label: "Marketing",  color: "bg-pink-100 text-pink-700" },
+  blog:       { label: "Blog",       color: "bg-teal-100 text-teal-700" },
+  invitation: { label: "Invitation", color: "bg-rose-100 text-rose-700" },
 };
 
-const STATUS_STYLES: Record<string, string> = {
-  published: "bg-green-100 text-green-700",
-  draft: "bg-amber-100 text-amber-700",
-  archived: "bg-zinc-100 text-zinc-500",
-  deleted: "bg-red-100 text-red-600",
+const STATUS_LABELS: Record<string, { label: string; color: string; dot: string }> = {
+  published: { label: "Published", color: "bg-green-100 text-green-700",  dot: "bg-green-500"  },
+  draft:     { label: "Draft",     color: "bg-zinc-100 text-zinc-600",    dot: "bg-zinc-400"   },
+  scheduled: { label: "Scheduled", color: "bg-blue-100 text-blue-700",    dot: "bg-blue-500"   },
+  archived:  { label: "Archived",  color: "bg-red-100 text-red-600",      dot: "bg-red-500"    },
+  private:   { label: "Private",   color: "bg-purple-100 text-purple-700",dot: "bg-purple-500" },
 };
 
-function formatDate(val: unknown): string {
-  if (!val) return "-";
-  if (
-    typeof val === "object" &&
-    val !== null &&
-    typeof (val as { toDate?: () => Date }).toDate === "function"
-  ) {
-    return (val as { toDate: () => Date }).toDate().toLocaleDateString();
-  }
-  if (val instanceof Date) return val.toLocaleDateString();
-  return "-";
-}
-
-export default function AdminPagesPage() {
+export default function AdminPagesList() {
+  const [loading, setLoading]         = useState(true);
+  const [seeding, setSeeding]         = useState(false);
+  const [pages, setPages]             = useState<CmsPage[]>([]);
+  const [search, setSearch]           = useState("");
+  const [filterStatus, setFilterStatus] = useState<FilterStatus>("all");
+  const [filterType, setFilterType]   = useState<FilterType>("all");
+  const [selected, setSelected]       = useState<Set<string>>(new Set());
+  const [bulkOp, setBulkOp]           = useState(false);
+  const [toast, setToast]             = useState<{ msg: string; ok: boolean } | null>(null);
   const router = useRouter();
-  const [pages, setPages] = useState<CmsPage[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [activeTab, setActiveTab] = useState<TabKey>("all");
-  const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<{
-    id: string;
-    permanent: boolean;
-  } | null>(null);
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
-  const loadPages = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await getAllCmsPages();
-      setPages(data);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const showToast = (msg: string, ok = true) => {
+    setToast({ msg, ok });
+    setTimeout(() => setToast(null), 3000);
+  };
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
-      if (!user) {
-        router.push("/admin/login");
-      } else {
-        loadPages();
-      }
+      if (!user) { router.push("/admin/login"); return; }
+      loadPages();
     });
     return () => unsub();
-  }, [router, loadPages]);
+  }, [router]);
 
-  // Close dropdown on outside click
-  useEffect(() => {
-    const handler = () => setOpenMenuId(null);
-    document.addEventListener("click", handler);
-    return () => document.removeEventListener("click", handler);
+  const loadPages = useCallback(async () => {
+    try {
+      setLoading(true);
+      const data = await getAllPages();
+      // Sort: custom > system, then alphabetically
+      data.sort((a, b) => {
+        if (a.pageType === "custom" && b.pageType !== "custom") return -1;
+        if (b.pageType === "custom" && a.pageType !== "custom") return 1;
+        return a.title.localeCompare(b.title);
+      });
+      setPages(data);
+    } catch { showToast("Failed to load pages", false); }
+    finally { setLoading(false); }
   }, []);
 
-  // â”€â”€ Filtering â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const tabFilter = (p: CmsPage): boolean => {
-    if (activeTab === "all") return p.status !== "deleted";
-    return p.status === activeTab;
-  };
-
-  const searchFilter = (p: CmsPage): boolean => {
-    if (!search.trim()) return true;
-    const q = search.toLowerCase();
-    return (
-      (p.title ?? "").toLowerCase().includes(q) ||
-      (p.slug ?? "").toLowerCase().includes(q)
-    );
-  };
-
-  const filteredPages = pages.filter(tabFilter).filter(searchFilter);
-
-  const countFor = (tab: TabKey) =>
-    tab === "all"
-      ? pages.filter((p) => p.status !== "deleted").length
-      : pages.filter((p) => p.status === tab).length;
-
-  // â”€â”€ Actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  async function withLoading(id: string, fn: () => Promise<void>) {
-    setActionLoading(id);
+  const handleSeed = async () => {
+    if (!confirm("This will auto-discover and seed all existing website routes. Continue?")) return;
+    setSeeding(true);
     try {
-      await fn();
+      await seedDefaultPages();
       await loadPages();
-    } finally {
-      setActionLoading(null);
+      showToast("All website routes seeded successfully!");
+    } catch { showToast("Seeding failed", false); }
+    finally { setSeeding(false); }
+  };
+
+  const handleDelete = async (id?: string, isProtected?: boolean) => {
+    if (!id) return;
+    if (isProtected) { showToast("Protected system pages cannot be deleted.", false); return; }
+    if (!confirm("Delete this page permanently?")) return;
+    await deletePage(id);
+    setPages(prev => prev.filter(p => p.id !== id));
+    showToast("Page deleted.");
+  };
+
+  const handlePublish = async (id: string) => {
+    await publishPage(id);
+    setPages(prev => prev.map(p => p.id === id ? { ...p, status: "published" } : p));
+    showToast("Page published.");
+  };
+
+  const handleUnpublish = async (id: string) => {
+    await unpublishPage(id);
+    setPages(prev => prev.map(p => p.id === id ? { ...p, status: "draft" } : p));
+    showToast("Page set to draft.");
+  };
+
+  const handleDuplicate = async (page: CmsPage) => {
+    await duplicatePage(page);
+    await loadPages();
+    showToast("Page duplicated.");
+  };
+
+  const handleBulkAction = async (action: "publish" | "unpublish" | "delete") => {
+    if (selected.size === 0) return;
+    setBulkOp(true);
+    try {
+      for (const id of selected) {
+        const page = pages.find(p => p.id === id);
+        if (action === "publish") await publishPage(id);
+        else if (action === "unpublish") await unpublishPage(id);
+        else if (action === "delete" && !page?.isProtected) await deletePage(id);
+      }
+      await loadPages();
+      setSelected(new Set());
+      showToast(`Bulk ${action} complete.`);
+    } catch { showToast("Bulk action failed", false); }
+    finally { setBulkOp(false); }
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelected(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  };
+
+  const selectAll = () => {
+    if (selected.size === filteredPages.length) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(filteredPages.map(p => p.id!).filter(Boolean)));
     }
-  }
-
-  const handlePublish = (id: string) =>
-    withLoading(id, () => publishCmsPage(id));
-  const handleUnpublish = (id: string) =>
-    withLoading(id, () => unpublishCmsPage(id));
-  const handleRestore = (id: string) =>
-    withLoading(id, () => restoreCmsPage(id));
-  const handleMoveToTrash = (id: string) =>
-    withLoading(id, () => softDeleteCmsPage(id));
-
-  const handleConfirmDelete = async () => {
-    if (!confirmDelete) return;
-    const { id, permanent } = confirmDelete;
-    setConfirmDelete(null);
-    await withLoading(id, () =>
-      permanent ? permanentlyDeleteCmsPage(id) : softDeleteCmsPage(id)
-    );
   };
 
-  // â”€â”€ Tab definitions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const TABS: { key: TabKey; label: string }[] = [
-    { key: "all", label: "All" },
-    { key: "published", label: "Published" },
-    { key: "draft", label: "Drafts" },
-    { key: "archived", label: "Archived" },
-    { key: "deleted", label: "Trash" },
-  ];
+  const filteredPages = useMemo(() => {
+    const q = search.toLowerCase();
+    return pages.filter(p => {
+      const matchSearch = !q ||
+        p.title.toLowerCase().includes(q) ||
+        p.slug.toLowerCase().includes(q) ||
+        (p.metaTitle || "").toLowerCase().includes(q) ||
+        (p.systemRoute || "").toLowerCase().includes(q);
+      const matchStatus = filterStatus === "all" || p.status === filterStatus;
+      const matchType   = filterType === "all" || p.pageType === filterType;
+      return matchSearch && matchStatus && matchType;
+    });
+  }, [pages, search, filterStatus, filterType]);
 
-  // â”€â”€ Render helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const TypeBadge = ({ type }: { type?: string }) => (
-    <span
-      className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${
-        TYPE_STYLES[type ?? ""] ?? "bg-zinc-100 text-zinc-500"
-      }`}
-    >
-      {type ?? "â€”"}
-    </span>
-  );
+  const stats = useMemo(() => ({
+    published: pages.filter(p => p.status === "published").length,
+    draft:     pages.filter(p => p.status === "draft").length,
+    system:    pages.filter(p => p.pageType === "system").length,
+    custom:    pages.filter(p => p.pageType === "custom").length,
+    legal:     pages.filter(p => p.pageType === "legal").length,
+    invitation:pages.filter(p => p.pageType === "invitation").length,
+  }), [pages]);
 
-  const StatusBadge = ({ status }: { status?: string }) => (
-    <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${
-        STATUS_STYLES[status ?? ""] ?? "bg-zinc-100 text-zinc-400"
-      }`}
-    >
-      {status === "published" && <CheckCircle2 size={11} />}
-      {status === "draft" && <Edit2 size={11} />}
-      {status === "archived" && <Archive size={11} />}
-      {status === "deleted" && <Trash2 size={11} />}
-      {status ?? "â€”"}
-    </span>
-  );
-
-  const ActionSpinner = ({ id }: { id: string }) =>
-    actionLoading === id ? (
-      <Loader2 size={14} className="animate-spin text-[#722F37]" />
-    ) : null;
-
-  // Per-row inline action buttons
-  const RowActions = ({ page }: { page: CmsPage }) => {
-    const busy = actionLoading === page.id;
-    return (
-      <div className="flex items-center gap-1 flex-wrap">
-        {/* Edit */}
-        <Link
-          href={`/admin/pages/${page.id}/edit`}
-          className="p-1.5 rounded-lg hover:bg-zinc-100 text-zinc-500 hover:text-[#722F37] transition"
-          title="Edit"
-        >
-          <Edit2 size={15} />
-        </Link>
-        {/* Preview */}
-        <Link
-          href={`/${page.slug}`}
-          target="_blank"
-          className="p-1.5 rounded-lg hover:bg-zinc-100 text-zinc-500 hover:text-blue-600 transition"
-          title="Preview"
-        >
-          <ExternalLink size={15} />
-        </Link>
-
-        {/* Publish / Unpublish */}
-        {page.status === "draft" || page.status === "archived" ? (
-          <button
-            onClick={() => handlePublish(page.id!)}
-            disabled={busy}
-            className="p-1.5 rounded-lg hover:bg-green-50 text-zinc-500 hover:text-green-600 transition disabled:opacity-40"
-            title="Publish"
-          >
-            {busy ? <ActionSpinner id={page.id!} /> : <Globe size={15} />}
-          </button>
-        ) : page.status === "published" ? (
-          <button
-            onClick={() => handleUnpublish(page.id!)}
-            disabled={busy}
-            className="p-1.5 rounded-lg hover:bg-amber-50 text-zinc-500 hover:text-amber-600 transition disabled:opacity-40"
-            title="Unpublish"
-          >
-            {busy ? <ActionSpinner id={page.id!} /> : <EyeOff size={15} />}
-          </button>
-        ) : null}
-
-        {/* Restore (deleted) */}
-        {page.status === "deleted" && (
-          <button
-            onClick={() => handleRestore(page.id!)}
-            disabled={busy}
-            className="p-1.5 rounded-lg hover:bg-blue-50 text-zinc-500 hover:text-blue-600 transition disabled:opacity-40"
-            title="Restore"
-          >
-            {busy ? <ActionSpinner id={page.id!} /> : <RotateCcw size={15} />}
-          </button>
-        )}
-
-        {/* Move to Trash / Delete Forever */}
-        {page.status !== "deleted" ? (
-          <button
-            onClick={() =>
-              setConfirmDelete({ id: page.id!, permanent: false })
-            }
-            disabled={busy}
-            className="p-1.5 rounded-lg hover:bg-red-50 text-zinc-500 hover:text-red-600 transition disabled:opacity-40"
-            title="Move to Trash"
-          >
-            <Trash2 size={15} />
-          </button>
-        ) : (
-          <button
-            onClick={() =>
-              setConfirmDelete({ id: page.id!, permanent: true })
-            }
-            disabled={busy}
-            className="p-1.5 rounded-lg hover:bg-red-100 text-red-400 hover:text-red-700 transition disabled:opacity-40"
-            title="Delete Forever"
-          >
-            <Trash2 size={15} />
-          </button>
-        )}
-      </div>
-    );
-  };
-
-  // â”€â”€ JSX â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   return (
-    <div className="min-h-screen bg-[#F7F6F3] flex">
+    <div className="flex h-screen bg-zinc-50 overflow-hidden font-sans">
       <AdminSidebar active="/admin/pages" />
-
-      <main className="flex-1 overflow-auto pt-14 lg:pt-0">
-        {/* â”€â”€ Header â”€â”€ */}
-        <div className="px-6 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-zinc-200 bg-white/60 backdrop-blur-sm sticky top-0 lg:top-0 z-10">
-          <div>
-            <h1 className="text-2xl font-bold text-zinc-900 tracking-tight">
-              Pages
-            </h1>
-            <p className="text-sm text-zinc-500 mt-0.5">
-              Manage your website pages
-            </p>
+      <main className="flex-1 overflow-y-auto">
+        {/* Toast */}
+        {toast && (
+          <div className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-xl shadow-lg font-semibold text-sm flex items-center gap-2 transition-all ${toast.ok ? "bg-green-600 text-white" : "bg-red-600 text-white"}`}>
+            {toast.ok ? <CheckSquare className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+            {toast.msg}
           </div>
-          <Link
-            href="/admin/pages/create"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white shadow-md transition hover:shadow-lg hover:brightness-110 active:scale-95"
-            style={{
-              background: "linear-gradient(135deg, #722F37 0%, #9B3D47 100%)",
-            }}
-          >
-            <Plus size={16} />
-            Create Page
-          </Link>
-        </div>
+        )}
 
-        <div className="px-6 py-6 space-y-5">
-          {/* â”€â”€ Tabs â”€â”€ */}
-          <div className="flex gap-0 border-b border-zinc-200 overflow-x-auto">
-            {TABS.map(({ key, label }) => {
-              const count = countFor(key);
-              const active = activeTab === key;
-              return (
-                <button
-                  key={key}
-                  onClick={() => setActiveTab(key)}
-                  className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
-                    active
-                      ? "border-[#722F37] text-[#722F37]"
-                      : "border-transparent text-zinc-500 hover:text-zinc-700"
-                  }`}
-                >
-                  {label}
-                  <span
-                    className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-xs font-bold ${
-                      active
-                        ? "bg-[#722F37]/10 text-[#722F37]"
-                        : "bg-zinc-100 text-zinc-500"
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* â”€â”€ Search â”€â”€ */}
-          <div className="relative max-w-md">
-            <Search
-              size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
-            />
-            <input
-              type="text"
-              placeholder="Search by title or slug..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-zinc-200 bg-white text-sm text-zinc-800 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#722F37]/30 focus:border-[#722F37] transition shadow-sm"
-            />
-          </div>
-
-          {/* â”€â”€ Loading â”€â”€ */}
-          {loading && (
-            <div className="flex items-center justify-center py-20 text-zinc-400 gap-2">
-              <Loader2 size={22} className="animate-spin" />
-              <span className="text-sm">Loading pages...</span>
+        <div className="p-8 max-w-screen-xl mx-auto">
+          {/* Header */}
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
+            <div>
+              <h1 className="text-3xl font-black text-zinc-900 flex items-center gap-3">
+                <FileText className="w-8 h-8 text-indigo-600" />
+                CMS Pages
+              </h1>
+              <p className="text-zinc-500 mt-1">Manage every page of your website — SEO, content, visibility and more.</p>
             </div>
-          )}
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={handleSeed}
+                disabled={seeding}
+                className="bg-white border border-zinc-200 hover:border-indigo-300 text-zinc-700 hover:text-indigo-600 px-4 py-2.5 rounded-xl font-bold transition-all flex items-center gap-2 shadow-sm text-sm disabled:opacity-50"
+              >
+                {seeding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-indigo-500" />}
+                Auto-Discover Routes
+              </button>
+              <Link
+                href="/admin/pages/create"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-bold transition-all flex items-center gap-2 shadow-sm text-sm"
+              >
+                <Plus className="w-4 h-4" />
+                New Page
+              </Link>
+            </div>
+          </div>
 
-          {/* â”€â”€ Empty state â”€â”€ */}
-          {!loading && filteredPages.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-              <div className="w-16 h-16 rounded-2xl bg-zinc-100 flex items-center justify-center mb-4">
-                <FileText size={28} className="text-zinc-300" />
+          {/* Stats */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+            {[
+              { label: "Published",   count: stats.published,  color: "text-green-600",  bg: "bg-green-50",  border: "border-green-100",  dot: "bg-green-500"  },
+              { label: "Draft",       count: stats.draft,      color: "text-zinc-600",   bg: "bg-zinc-50",   border: "border-zinc-200",   dot: "bg-zinc-400"   },
+              { label: "System",      count: stats.system,     color: "text-blue-600",   bg: "bg-blue-50",   border: "border-blue-100",   dot: "bg-blue-500"   },
+              { label: "Custom",      count: stats.custom,     color: "text-purple-600", bg: "bg-purple-50", border: "border-purple-100", dot: "bg-purple-500" },
+              { label: "Legal",       count: stats.legal,      color: "text-amber-700",  bg: "bg-amber-50",  border: "border-amber-100",  dot: "bg-amber-500"  },
+              { label: "Invitations", count: stats.invitation, color: "text-rose-600",   bg: "bg-rose-50",   border: "border-rose-100",   dot: "bg-rose-500"   },
+            ].map(s => (
+              <div key={s.label} className={`${s.bg} border ${s.border} rounded-2xl px-4 py-3 flex items-center gap-2`}>
+                <div className={`w-2 h-2 rounded-full ${s.dot} shrink-0`} />
+                <div>
+                  <div className={`text-xl font-black ${s.color}`}>{s.count}</div>
+                  <div className="text-xs text-zinc-500">{s.label}</div>
+                </div>
               </div>
-              <h3 className="text-lg font-semibold text-zinc-700 mb-1">
-                No pages yet
-              </h3>
-              <p className="text-sm text-zinc-400 mb-5">
-                {search
-                  ? "No pages match your search."
-                  : "Create your first page to get started."}
-              </p>
-              {!search && (
-                <Link
-                  href="/admin/pages/create"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white shadow transition hover:brightness-110"
-                  style={{
-                    background:
-                      "linear-gradient(135deg, #722F37 0%, #9B3D47 100%)",
-                  }}
-                >
-                  <Plus size={15} />
-                  Create your first page
-                </Link>
-              )}
-            </div>
-          )}
+            ))}
+          </div>
 
-          {/* â”€â”€ Desktop Table â”€â”€ */}
-          {!loading && filteredPages.length > 0 && (
-            <>
-              <div className="hidden md:block rounded-2xl overflow-hidden shadow-sm border border-zinc-200 bg-white">
-                <table className="w-full text-sm">
+          {/* Filters Bar */}
+          <div className="bg-white rounded-2xl shadow-sm border border-zinc-200 overflow-hidden mb-4">
+            <div className="p-4 flex flex-col sm:flex-row gap-3 border-b border-zinc-100">
+              {/* Search */}
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
+                <input
+                  type="text"
+                  placeholder="Search by title, slug, route..."
+                  className="w-full pl-10 pr-4 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                />
+              </div>
+
+              {/* Status filter */}
+              <div className="relative">
+                <select
+                  className="appearance-none pl-4 pr-9 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-sm font-medium text-zinc-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 cursor-pointer"
+                  value={filterStatus}
+                  onChange={e => setFilterStatus(e.target.value as FilterStatus)}
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                  <option value="scheduled">Scheduled</option>
+                  <option value="archived">Archived</option>
+                </select>
+                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-400 pointer-events-none" />
+              </div>
+
+              {/* Type filter */}
+              <div className="relative">
+                <select
+                  className="appearance-none pl-4 pr-9 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-sm font-medium text-zinc-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 cursor-pointer"
+                  value={filterType}
+                  onChange={e => setFilterType(e.target.value as FilterType)}
+                >
+                  <option value="all">All Types</option>
+                  <option value="system">System</option>
+                  <option value="custom">Custom</option>
+                  <option value="legal">Legal</option>
+                  <option value="landing">Landing</option>
+                  <option value="marketing">Marketing</option>
+                  <option value="blog">Blog</option>
+                  <option value="invitation">Invitation</option>
+                </select>
+                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-400 pointer-events-none" />
+              </div>
+
+              <button onClick={loadPages} className="p-2.5 bg-zinc-50 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-colors" title="Refresh">
+                <RefreshCw className="w-4 h-4 text-zinc-500" />
+              </button>
+            </div>
+
+            {/* Bulk Actions */}
+            {selected.size > 0 && (
+              <div className="px-4 py-3 bg-indigo-50 border-b border-indigo-100 flex items-center gap-3 flex-wrap">
+                <span className="text-sm font-semibold text-indigo-700">{selected.size} selected</span>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleBulkAction("publish")}
+                    disabled={bulkOp}
+                    className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Globe className="w-3.5 h-3.5" /> Publish
+                  </button>
+                  <button
+                    onClick={() => handleBulkAction("unpublish")}
+                    disabled={bulkOp}
+                    className="px-3 py-1.5 bg-zinc-600 hover:bg-zinc-700 text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <EyeOff className="w-3.5 h-3.5" /> Unpublish
+                  </button>
+                  <button
+                    onClick={() => handleBulkAction("delete")}
+                    disabled={bulkOp}
+                    className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                  </button>
+                </div>
+                <button onClick={() => setSelected(new Set())} className="ml-auto text-xs text-zinc-500 hover:text-zinc-700">
+                  Clear
+                </button>
+              </div>
+            )}
+
+            {/* Table */}
+            {loading ? (
+              <div className="p-16 flex justify-center">
+                <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
+              </div>
+            ) : filteredPages.length === 0 ? (
+              <div className="p-16 text-center">
+                <FileText className="w-12 h-12 text-zinc-300 mx-auto mb-4" />
+                <p className="text-zinc-500 font-medium">No pages found.</p>
+                <p className="text-zinc-400 text-sm mt-1">Try adjusting your search or click <strong>Auto-Discover Routes</strong> to scan all website pages.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
                   <thead>
-                    <tr className="bg-zinc-50 border-b border-zinc-200">
-                      <th className="text-left px-5 py-3 font-semibold text-zinc-500 text-xs uppercase tracking-wide">
-                        Title & Slug
+                    <tr className="bg-zinc-50 border-b border-zinc-200 text-xs text-zinc-500 uppercase tracking-wider">
+                      <th className="py-3.5 px-4 w-10">
+                        <button onClick={selectAll} className="text-zinc-400 hover:text-indigo-600">
+                          {selected.size === filteredPages.length && filteredPages.length > 0
+                            ? <CheckSquare className="w-4 h-4" />
+                            : <Square className="w-4 h-4" />}
+                        </button>
                       </th>
-                      <th className="text-left px-4 py-3 font-semibold text-zinc-500 text-xs uppercase tracking-wide">
-                        Type
-                      </th>
-                      <th className="text-left px-4 py-3 font-semibold text-zinc-500 text-xs uppercase tracking-wide">
-                        Status
-                      </th>
-                      <th className="text-left px-4 py-3 font-semibold text-zinc-500 text-xs uppercase tracking-wide">
-                        Views
-                      </th>
-                      <th className="text-left px-4 py-3 font-semibold text-zinc-500 text-xs uppercase tracking-wide">
-                        Updated
-                      </th>
-                      <th className="text-right px-5 py-3 font-semibold text-zinc-500 text-xs uppercase tracking-wide">
-                        Actions
-                      </th>
+                      <th className="py-3.5 px-4 font-semibold">Page</th>
+                      <th className="py-3.5 px-4 font-semibold hidden lg:table-cell">URL / Route</th>
+                      <th className="py-3.5 px-4 font-semibold hidden md:table-cell">Type</th>
+                      <th className="py-3.5 px-4 font-semibold">Status</th>
+                      <th className="py-3.5 px-4 font-semibold hidden xl:table-cell">Visibility</th>
+                      <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-100">
-                    {filteredPages.map((page) => (
-                      <tr
-                        key={page.id}
-                        className="group hover:bg-zinc-50/70 transition"
-                      >
-                        {/* Title & Slug */}
-                        <td className="px-5 py-4">
-                          <p className="font-semibold text-zinc-800 leading-snug">
-                            {page.title || "Untitled"}
-                          </p>
-                          <code className="text-xs text-zinc-400 font-mono">
-                            /{page.slug}
-                          </code>
-                        </td>
-                        {/* Type */}
-                        <td className="px-4 py-4">
-                          <TypeBadge type={page.type} />
-                        </td>
-                        {/* Status */}
-                        <td className="px-4 py-4">
-                          <StatusBadge status={page.status} />
-                        </td>
-                        {/* Views */}
-                        <td className="px-4 py-4">
-                          <span className="inline-flex items-center gap-1 text-zinc-500">
-                            <Eye size={13} />
-                            {page.viewCount ?? 0}
-                          </span>
-                        </td>
-                        {/* Updated */}
-                        <td className="px-4 py-4 text-zinc-400 whitespace-nowrap">
-                          {formatDate(page.updatedAt)}
-                        </td>
-                        {/* Actions */}
-                        <td className="px-5 py-4">
-                          <div className="flex justify-end">
-                            <RowActions page={page} />
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                    {filteredPages.map(page => {
+                      const typeInfo = PAGE_TYPE_LABELS[page.pageType] || PAGE_TYPE_LABELS.system;
+                      const statusInfo = STATUS_LABELS[page.status] || STATUS_LABELS.draft;
+                      const isSelected = selected.has(page.id!);
+
+                      return (
+                        <tr
+                          key={page.id}
+                          className={`hover:bg-zinc-50 transition-colors ${isSelected ? "bg-indigo-50/50" : ""}`}
+                        >
+                          {/* Checkbox */}
+                          <td className="py-4 px-4">
+                            <button onClick={() => toggleSelect(page.id!)} className="text-zinc-300 hover:text-indigo-500">
+                              {isSelected ? <CheckSquare className="w-4 h-4 text-indigo-600" /> : <Square className="w-4 h-4" />}
+                            </button>
+                          </td>
+
+                          {/* Page Title */}
+                          <td className="py-4 px-4">
+                            <div className="flex items-center gap-2 min-w-[180px]">
+                              <div>
+                                <div className="font-semibold text-zinc-900 flex items-center gap-1.5">
+                                  {page.title}
+                                  {page.isProtected && (
+                                    <span title="Protected System Page"><ShieldAlert className="w-3.5 h-3.5 text-amber-500 shrink-0" /></span>
+                                  )}
+                                </div>
+                                <div className="text-xs text-zinc-400 mt-0.5">{page.internalName || page.title}</div>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* URL */}
+                          <td className="py-4 px-4 hidden lg:table-cell">
+                            <div className="text-sm font-mono text-indigo-600">/{page.slug}</div>
+                            {page.systemRoute && page.systemRoute !== "/" + page.slug && (
+                              <div className="text-xs text-zinc-400 mt-0.5">{page.systemRoute}</div>
+                            )}
+                          </td>
+
+                          {/* Type */}
+                          <td className="py-4 px-4 hidden md:table-cell">
+                            <span className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${typeInfo.color}`}>
+                              {typeInfo.label}
+                            </span>
+                          </td>
+
+                          {/* Status */}
+                          <td className="py-4 px-4">
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold ${statusInfo.color}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${statusInfo.dot}`} />
+                              {statusInfo.label}
+                            </span>
+                          </td>
+
+                          {/* Visibility */}
+                          <td className="py-4 px-4 hidden xl:table-cell">
+                            <div className="flex gap-2 flex-wrap">
+                              {page.showInSitemap !== false && (
+                                <span className="px-2 py-0.5 bg-green-50 text-green-600 rounded text-[10px] font-semibold">Sitemap</span>
+                              )}
+                              {page.indexing !== false && (
+                                <span className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded text-[10px] font-semibold">Indexed</span>
+                              )}
+                              {page.showHeader !== false && (
+                                <span className="px-2 py-0.5 bg-zinc-100 text-zinc-500 rounded text-[10px] font-semibold">Header</span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Actions */}
+                          <td className="py-4 px-4">
+                            <div className="flex items-center justify-end gap-1">
+                              {/* Preview Live */}
+                              {page.status === "published" && (
+                                <a
+                                  href={"/" + (page.slug === "/" ? "" : page.slug)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="p-2 text-zinc-400 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors"
+                                  title="View Live"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                              )}
+
+                              {/* Edit */}
+                              <Link
+                                href={"/admin/pages/" + page.id + "/edit"}
+                                className="p-2 text-zinc-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                                title="Edit"
+                              >
+                                <Edit className="w-3.5 h-3.5" />
+                              </Link>
+
+                              {/* Duplicate */}
+                              <button
+                                onClick={() => handleDuplicate(page)}
+                                className="p-2 text-zinc-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                title="Duplicate"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+
+                              {/* Publish / Unpublish toggle */}
+                              {page.status === "published" ? (
+                                <button
+                                  onClick={() => handleUnpublish(page.id!)}
+                                  className="p-2 text-zinc-400 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition-colors"
+                                  title="Unpublish (set to draft)"
+                                >
+                                  <EyeOff className="w-3.5 h-3.5" />
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() => handlePublish(page.id!)}
+                                  className="p-2 text-zinc-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
+                                  title="Publish"
+                                >
+                                  <Globe className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+
+                              {/* Delete */}
+                              <button
+                                onClick={() => handleDelete(page.id, page.isProtected)}
+                                disabled={page.isProtected}
+                                className={`p-2 rounded-lg transition-colors ${page.isProtected ? "text-zinc-200 cursor-not-allowed" : "text-zinc-400 hover:text-red-600 hover:bg-red-50"}`}
+                                title={page.isProtected ? "Protected – cannot delete" : "Delete"}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
+
+                {/* Footer count */}
+                <div className="px-4 py-3 border-t border-zinc-100 flex items-center justify-between text-xs text-zinc-400">
+                  <span>Showing {filteredPages.length} of {pages.length} pages</span>
+                  <span>{selected.size > 0 ? `${selected.size} selected` : ""}</span>
+                </div>
               </div>
-
-              {/* â”€â”€ Mobile Cards â”€â”€ */}
-              <div className="md:hidden space-y-3">
-                {filteredPages.map((page) => (
-                  <div
-                    key={page.id}
-                    className="bg-white rounded-2xl border border-zinc-200 shadow-sm p-4 space-y-3"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-semibold text-zinc-800 leading-snug">
-                          {page.title || "Untitled"}
-                        </p>
-                        <code className="text-xs text-zinc-400 font-mono">
-                          /{page.slug}
-                        </code>
-                      </div>
-                      <StatusBadge status={page.status} />
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <TypeBadge type={page.type} />
-                      <span className="inline-flex items-center gap-1 text-xs text-zinc-400">
-                        <Eye size={12} />
-                        {page.viewCount ?? 0}
-                      </span>
-                      <span className="text-xs text-zinc-300">
-                        {formatDate(page.updatedAt)}
-                      </span>
-                    </div>
-                    <div className="border-t border-zinc-100 pt-3">
-                      <RowActions page={page} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      </main>
-
-      {/* â”€â”€ Confirm Delete Modal â”€â”€ */}
-      {confirmDelete && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm px-4"
-          onClick={() => setConfirmDelete(null)}
-        >
-          <div
-            className="bg-white rounded-2xl shadow-2xl p-6 max-w-sm w-full"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Icon */}
-            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-red-50 mx-auto mb-4">
-              {confirmDelete.permanent ? (
-                <Trash2 size={22} className="text-red-600" />
-              ) : (
-                <Archive size={22} className="text-amber-500" />
-              )}
-            </div>
-
-            <h2 className="text-center text-lg font-bold text-zinc-800 mb-2">
-              {confirmDelete.permanent ? "Delete Forever?" : "Move to Trash?"}
-            </h2>
-            <p className="text-center text-sm text-zinc-500 mb-6">
-              {confirmDelete.permanent
-                ? "This action is permanent and cannot be undone. The page will be removed from Firestore entirely."
-                : "The page will be moved to the Trash. You can restore it later."}
-            </p>
-
-            <div className="flex gap-3">
-              <button
-                onClick={() => setConfirmDelete(null)}
-                className="flex-1 px-4 py-2.5 rounded-xl border border-zinc-200 text-sm font-medium text-zinc-600 hover:bg-zinc-50 transition"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                className={`flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold text-white transition ${
-                  confirmDelete.permanent
-                    ? "bg-red-600 hover:bg-red-700"
-                    : "bg-amber-500 hover:bg-amber-600"
-                }`}
-              >
-                {confirmDelete.permanent ? "Delete Forever" : "Move to Trash"}
-              </button>
-            </div>
+            )}
           </div>
         </div>
-      )}
+      </main>
     </div>
   );
 }
-

@@ -10,7 +10,7 @@ import Link from "next/link";
 import {
   Plus, Search, Globe, EyeOff, Trash2, Edit2, ExternalLink,
   AlertCircle, Check, X, Loader2, Tag, Calendar, LayoutGrid,
-  Upload, RefreshCw, Eye, Archive, Settings,
+  Upload, RefreshCw, Eye, Archive, Settings, Copy,
 } from "lucide-react";
 import {
   getAllSupabaseTemplates, setSupabaseTemplateStatus, deleteSupabaseTemplate,
@@ -111,6 +111,11 @@ function TemplateCard({
       {/* Info */}
       <div className="p-3">
         <p className="font-bold text-zinc-800 text-sm truncate">{template.name}</p>
+        <div className="flex items-center gap-1.5 mt-1.5 mb-1">
+          <span className="text-[10px] font-bold text-zinc-500 bg-zinc-100 px-1.5 py-0.5 rounded shadow-sm border border-zinc-200">
+            {template.propertyId || "Generating..."}
+          </span>
+        </div>
         <div className="flex items-center gap-1.5 mt-1">
           <Tag className="w-3 h-3 text-zinc-300" />
           <span className="text-xs text-zinc-400">{template.category}</span>

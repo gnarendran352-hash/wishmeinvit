@@ -3,6 +3,7 @@
 import React, { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, ChevronRight, FileText } from "lucide-react";
+import Link from "next/link";
 
 function SuccessContent() {
   const router = useRouter();
@@ -11,6 +12,8 @@ function SuccessContent() {
   const transactionId = searchParams.get("transactionId") || "DEMO_TXN_RANDOM";
   const orderId = searchParams.get("orderId") || "DEMO_ORDER_RANDOM";
   const amount = searchParams.get("amount") || "199";
+  const actionParam = searchParams.get("action");
+  const formatParam = searchParams.get("format");
 
   return (
     <div className="min-h-screen bg-[#FDFBF7] flex flex-col items-center justify-center p-4">
@@ -21,6 +24,12 @@ function SuccessContent() {
         
         <h1 className="text-3xl font-bold text-[#4E3560] mb-2">Payment Successful</h1>
         <p className="text-zinc-600 mb-8 font-medium">Premium Template Unlocked</p>
+
+        {transactionId.startsWith("DEMO") && (
+          <div className="bg-purple-50 text-purple-700 border border-purple-200 rounded-lg p-2 mb-6 text-sm font-bold tracking-widest uppercase">
+            DEMO RECEIPT - NO REAL CHARGE
+          </div>
+        )}
 
         <div className="bg-zinc-50 rounded-xl p-4 mb-8 text-left space-y-3 border border-zinc-100">
           <div className="flex justify-between items-center text-sm">
@@ -37,18 +46,12 @@ function SuccessContent() {
           </div>
         </div>
 
-        <button
-          onClick={() => {
-            if (templateId) {
-              router.push(`/editor/${templateId}`);
-            } else {
-              router.push("/templates");
-            }
-          }}
+        <Link
+          href={`/editor/${templateId}${actionParam ? `?autoAction=${actionParam}${formatParam ? `&format=${formatParam}` : ""}` : ""}`}
           className="w-full bg-[#8B1A1A] text-white py-4 rounded-xl font-bold text-lg hover:bg-[#721515] transition-all hover:shadow-lg hover:shadow-red-900/20 flex items-center justify-center gap-2 group"
         >
           Continue Editing <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-        </button>
+        </Link>
 
         <button
           onClick={() => window.print()}

@@ -36,6 +36,7 @@ export interface FirestoreElement {
 // ── Firestore Template Document ──
 export interface FirestoreTemplate {
   id?: string;
+  propertyId?: string;
   name: string;
   category: string;         // slug reference to categories collection
   canvasJSON: string;       // full canvas JSON
@@ -44,6 +45,7 @@ export interface FirestoreTemplate {
   canvasHeight: number;
   status: TemplateStatus;
   isPremium: boolean;
+  showBranding?: boolean;
   price: number;
   currency: string;
   tags: string[];

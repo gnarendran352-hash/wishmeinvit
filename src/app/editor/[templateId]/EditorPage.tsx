@@ -39,7 +39,7 @@ import PremiumBadge    from "@/components/PremiumBadge";
 import { usePremium }  from "@/hooks/usePremium";
 import { getPaymentSettings, PaymentSettings } from "@/lib/paymentService";
 import { exportCanvas } from "@/services/exportService";
-import { buildWatermarkCSSBackground } from "@/utils/watermark";
+import { buildWatermarkCSSBackground, applyBranding } from "@/utils/watermark";
 
 function SaveOverlay({ step, progress }: { step: string; progress: number }) {
   return (
@@ -642,6 +642,10 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
       detectSmartFields(canvas);
       detectConfigFields(canvas);
 
+      // NOTE: Watermark for EXPORT is handled by exportService (applyFabricWatermark → toDataURL → removeFabricWatermark).
+      // The editor PREVIEW watermark is a pure CSS overlay div (pointer-events:none) below the canvas.
+      // We do NOT permanently add Fabric objects to the editable canvas — that causes overlap/doubling.
+
       canvas.renderAll();
       [300, 800, 1800, 3000].forEach(ms => setTimeout(() => canvas.renderAll(), ms));
 
@@ -900,12 +904,14 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
       // 3. Generate preview thumbnail
       setSaveStep("Generating preview image..."); setSaveProgress(30);
       const shouldWatermark = isPremiumTemplate && !premiumUnlocked;
+      const shouldApplyBranding = template?.showBranding ?? (!isPremiumTemplate || shouldWatermark);
       let previewDataUrl = "";
       try {
         previewDataUrl = await exportCanvas(
           fabricCanvasRef.current as any, 
           "jpeg", 
-          shouldWatermark || forceWatermark || forceWatermarkParam
+          shouldWatermark || forceWatermark || forceWatermarkParam,
+          shouldApplyBranding
         );
       } catch (corsErr) {
         console.warn("⚠️ toDataURL blocked (CORS tainted canvas) — retrying with lower quality...", corsErr);
@@ -1292,13 +1298,15 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
     setShowDownloadMenu(false);
 
     const shouldWatermark = isPremiumTemplate && !premiumUnlocked;
+    const shouldApplyBranding = template?.showBranding ?? (!isPremiumTemplate || shouldWatermark);
 
     try {
       const name = `wishmeinvites-${templateId}`;
       const dataUrl = await exportCanvas(
         fabricCanvasRef.current as any,
         fmt === "jpg" ? "jpeg" : fmt as any,
-        shouldWatermark || forceWatermark || forceWatermarkParam
+        shouldWatermark || forceWatermark || forceWatermarkParam,
+        shouldApplyBranding
       );
 
       if (fmt === "png" || fmt === "jpg") {
@@ -2857,9 +2865,9 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
                   <div
                     className="absolute inset-0 z-20 pointer-events-none"
                     style={{
-                      backgroundImage: buildWatermarkCSSBackground({ stepX: 300, stepY: 250 }),
+                      backgroundImage: buildWatermarkCSSBackground(),
                       backgroundRepeat: "repeat",
-                      backgroundSize: "300px 250px",
+                      backgroundSize: "400px 260px",
                     }}
                   />
                 )}

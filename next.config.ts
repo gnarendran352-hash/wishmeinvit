@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "export",   // Firebase Hosting needs static export
   trailingSlash: false,
-  images: { unoptimized: true }, // Required for static export
+  images: { unoptimized: true }, // Keeping unoptimized images if using Firebase Storage directly, etc.
 };
 
 export default nextConfig;

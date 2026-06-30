@@ -1,52 +1,73 @@
 import { db } from "./firebase";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, updateDoc, setDoc } from "firebase/firestore";
+
+export type PaymentProviderType = "demo" | "cashfree" | "stripe";
 
 export interface PaymentSettings {
-  paymentGatewayEnabled: boolean;
-  paymentGatewayName: string;
-  sandboxMode: boolean;
-  maintenanceMessage: string;
+  provider: PaymentProviderType;
+  maintenanceMessage?: string;
+  paymentGatewayEnabled?: boolean;
+  demoSettings: {
+    simulateDelay: number; // in milliseconds
+  };
+  cashfreeSettings?: {
+    appId: string;
+    secretKey: string;
+    environment: "sandbox" | "production";
+  };
+  stripeSettings?: {
+    publicKey: string;
+    secretKey: string;
+  };
 }
 
-const SETTINGS_DOC_ID = "paymentGateway";
-const SETTINGS_COLLECTION = "settings";
-
-const defaultSettings: PaymentSettings = {
-  paymentGatewayEnabled: false,
-  paymentGatewayName: "Cashfree",
-  sandboxMode: true,
-  maintenanceMessage: "Online payment will be available soon.",
+export const defaultPaymentSettings: PaymentSettings = {
+  provider: "demo",
+  demoSettings: {
+    simulateDelay: 3000,
+  }
 };
 
 /**
- * Retrieves the global payment settings from Firestore.
+ * Get the current payment settings from Firestore Admin configuration
  */
 export async function getPaymentSettings(): Promise<PaymentSettings> {
   try {
-    const docRef = doc(db, SETTINGS_COLLECTION, SETTINGS_DOC_ID);
-    const docSnap = await getDoc(docRef);
-
-    if (docSnap.exists()) {
-      return { ...defaultSettings, ...(docSnap.data() as Partial<PaymentSettings>) };
-    } else {
-      // If document doesn't exist yet, return defaults
-      return defaultSettings;
+    const ref = doc(db, "settings", "payment");
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      return defaultPaymentSettings;
     }
+    return { ...defaultPaymentSettings, ...snap.data() } as PaymentSettings;
   } catch (error) {
-    console.error("Error fetching payment settings:", error);
-    return defaultSettings; // fallback to disabled state
+    console.warn("Failed to fetch payment settings, falling back to demo", error);
+    return defaultPaymentSettings;
   }
 }
 
 /**
- * Updates the global payment settings in Firestore.
+ * Update the payment settings in Firestore
  */
 export async function updatePaymentSettings(settings: PaymentSettings): Promise<void> {
   try {
-    const docRef = doc(db, SETTINGS_COLLECTION, SETTINGS_DOC_ID);
-    await setDoc(docRef, settings, { merge: true });
+    const ref = doc(db, "settings", "payment");
+    await setDoc(ref, settings, { merge: true });
   } catch (error) {
-    console.error("Error updating payment settings:", error);
+    console.error("Failed to update payment settings", error);
     throw error;
   }
+}
+
+/**
+ * Generates a mock transaction ID for the demo gateway
+ */
+export function generateDemoTransactionId(): string {
+  return `DEMO_TXN_${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+}
+
+/**
+ * Generates a mock order ID for the demo gateway
+ */
+export function generateDemoOrderId(): string {
+  return `DEMO_ORD_${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
 }

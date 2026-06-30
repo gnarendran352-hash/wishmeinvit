@@ -6,6 +6,7 @@ import { auth } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { createPurchaseRecord } from "@/lib/firestore";
 import type { PurchaseRecord } from "@/lib/types";
+import { getPaymentSettings, generateDemoTransactionId, generateDemoOrderId } from "@/lib/paymentService";
 
 function ProcessingContent() {
   const router = useRouter();
@@ -13,10 +14,19 @@ function ProcessingContent() {
   const templateId = searchParams.get("templateId");
   const amountStr = searchParams.get("amount");
   const amount = parseInt(amountStr || "199", 10);
+  const actionParam = searchParams.get("action");
+  const formatParam = searchParams.get("format");
   
   const [user, setUser] = useState<User | null>(null);
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
+  const [delay, setDelay] = useState(3000);
+
+  useEffect(() => {
+    getPaymentSettings().then(s => {
+      setDelay(s.demoSettings?.simulateDelay || 3000);
+    });
+  }, []);
 
   const steps = [
     "Connecting to Gateway...",
@@ -44,8 +54,8 @@ function ProcessingContent() {
 
     const processPayment = async () => {
       try {
-        const transactionId = `DEMO_TXN_${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
-        const orderId = `DEMO_ORDER_${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+        const transactionId = generateDemoTransactionId();
+        const orderId = generateDemoOrderId();
         
         const record: PurchaseRecord = {
           userId: user.uid,
@@ -58,12 +68,15 @@ function ProcessingContent() {
           purchasedAt: new Date().toISOString(),
         };
 
-        // Wait a total of ~4.5 seconds to simulate real checkout feel
-        await new Promise(resolve => setTimeout(resolve, 4500));
+        await new Promise(resolve => setTimeout(resolve, delay));
         
         await createPurchaseRecord(record);
         
-        router.push(`/payment-success?templateId=${templateId}&transactionId=${transactionId}&orderId=${orderId}&amount=${amount}`);
+        let redirectUrl = `/payment-success?templateId=${templateId}&transactionId=${transactionId}&orderId=${orderId}&amount=${amount}`;
+        if (actionParam) redirectUrl += `&action=${actionParam}`;
+        if (formatParam) redirectUrl += `&format=${formatParam}`;
+        
+        router.push(redirectUrl);
       } catch (err: any) {
         console.error("Payment processing failed", err);
         setError("Failed to process payment. Please try again.");
@@ -73,7 +86,7 @@ function ProcessingContent() {
     processPayment();
 
     return () => clearInterval(interval);
-  }, [user, templateId, amount, router]);
+  }, [user, templateId, amount, router, delay]);
 
   if (error) {
     return (

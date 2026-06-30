@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import React, { useEffect, useState, useCallback } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
@@ -18,7 +18,8 @@ import type { DashboardStats, AdminLog } from "@/lib/adminTypes";
 export const ADMIN_NAV = [
   { href: "/admin",              icon: <LayoutDashboard className="w-4.5 h-4.5" />, label: "Overview",      emoji: "📊" },
   { href: "/admin/templates",   icon: <FileImage className="w-4.5 h-4.5" />,       label: "Templates",     emoji: "🖼️" },
-  { href: "/admin/pages",       icon: <FileText className="w-4.5 h-4.5" />,        label: "Pages",         emoji: "📄" },
+  { href: "/admin/pages",       icon: <FileText className="w-4.5 h-4.5" />,        label: "Pages",         emoji: "?" },
+  { href: "/admin/blog",        icon: <FileText className="w-4.5 h-4.5" />,        label: "Blog Posts",    emoji: "?" },
   { href: "/admin/invitations", icon: <Mail className="w-4.5 h-4.5" />,            label: "Invitations",   emoji: "💌" },
   { href: "/admin/elements",    icon: <Layers className="w-4.5 h-4.5" />,          label: "Elements",      emoji: "✨" },
   { href: "/admin/categories",  icon: <Tag className="w-4.5 h-4.5" />,             label: "Categories",    emoji: "🏷️" },
@@ -27,6 +28,7 @@ export const ADMIN_NAV = [
   { href: "/admin/homepage-builder", icon: <Globe className="w-4.5 h-4.5" />,      label: "Homepage Builder", emoji: "🏠" },
   { href: "/admin/feature-toggles", icon: <Zap className="w-4.5 h-4.5" />,         label: "Feature Toggles", emoji: "⚡" },
   { href: "/admin/system-settings", icon: <Settings className="w-4.5 h-4.5" />,    label: "System Settings", emoji: "⚙️" },
+    { href: "/admin/transactions",      icon: <Activity className="w-4.5 h-4.5" />,    label: "Transactions",   emoji: "💰" },
   { href: "/admin/payment-settings", icon: <Settings className="w-4.5 h-4.5" />,   label: "Payment Settings", emoji: "💳" },
 ];
 

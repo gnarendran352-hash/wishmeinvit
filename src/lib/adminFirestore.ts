@@ -6,7 +6,7 @@
 import {
   collection, doc, getDocs, setDoc, addDoc,
   updateDoc, deleteDoc, query, where, orderBy, limit,
-  serverTimestamp, increment, Timestamp,
+  serverTimestamp, increment, Timestamp, runTransaction,
 } from "firebase/firestore";
 
 import { db } from "./firebase";
@@ -144,10 +144,19 @@ export async function getPublishedTemplates(): Promise<FirestoreTemplate[]> {
 export async function createTemplate(
   data: Omit<FirestoreTemplate, "createdAt" | "updatedAt" | "usageCount" | "viewCount">,
   adminUid: string
-): Promise<string> {
+): Promise<{ id: string, propertyId: string }> {
   const ref = doc(collection(db, "templates"));
+  
+  // Generate property ID if missing
+  let propertyId = data.propertyId;
+  if (!propertyId) {
+    const { generatePropertyId } = await import("./propertyIdService");
+    propertyId = await generatePropertyId(data.category);
+  }
+
   const tpl: FirestoreTemplate = {
     ...data,
+    propertyId,
     usageCount: 0,
     viewCount:  0,
     createdAt:  serverTimestamp() as Timestamp,
@@ -156,7 +165,7 @@ export async function createTemplate(
   await setDoc(ref, tpl);
   // Log fire-and-forget — never block template creation
   writeAdminLog(adminUid, "template_created", ref.id, data.name).catch(() => {});
-  return ref.id;
+  return { id: ref.id, propertyId };
 }
 
 /**
@@ -217,10 +226,23 @@ export async function deleteTemplate(
   adminUid: string,
   templateName?: string
 ): Promise<void> {
+  // First, get the template to find its category before deleting
+  const docSnap = await getDocs(query(collection(db, "templates")));
+  const templateDoc = docSnap.docs.find(d => d.id === templateId);
+  const category = templateDoc ? templateDoc.data().category : undefined;
+
   // Delete first — this is the critical operation
   await deleteDoc(doc(db, "templates", templateId));
   // Log fire-and-forget — never let a log failure block the delete
   writeAdminLog(adminUid, "template_deleted", templateId, templateName).catch(() => {});
+
+  // Trigger property ID reindexing for Firebase templates
+  if (category) {
+    // Import dynamically to avoid circular dependencies if any
+    import("./propertyIdService").then(({ reindexFirebasePropertyIds }) => {
+      reindexFirebasePropertyIds(category).catch(console.error);
+    });
+  }
 }
 
 export async function updateTemplatePricing(

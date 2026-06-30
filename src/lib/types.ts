@@ -14,6 +14,8 @@ export interface WeddingTemplate {
   canvasJSON: FabricCanvasJSON;
   createdAt: string;
   isPremium?: boolean;
+  showBranding?: boolean;
+  propertyId?: string;
   price?: number;
   currency?: string;
 }
@@ -285,3 +287,36 @@ export interface PurchaseRecord {
   transactionId: string;
   purchasedAt: string;
 }
+
+// ========================================
+// BLOG TYPES
+// ========================================
+
+export type BlogStatus = "draft" | "published" | "archived";
+
+export interface BlogArticle {
+  id:             string;
+  title:          string;
+  slug:           string;
+  excerpt:        string;
+  content:        string;         // HTML content from rich editor
+  coverImage:     string;
+  category:       string;
+  tags:           string[];
+  status:         BlogStatus;
+  isFeatured:     boolean;
+  readTime:       string;         // e.g. "5 min read"
+  // SEO
+  seoTitle:       string;
+  seoDescription: string;
+  seoKeywords:    string;
+  ogImage:        string;
+  canonicalUrl:   string;
+  // Schema
+  schemaType:     string;         // "Article" | "BlogPosting"
+  // Timestamps
+  publishedAt:    import("firebase/firestore").Timestamp | null;
+  createdAt:      import("firebase/firestore").Timestamp | null;
+  updatedAt:      import("firebase/firestore").Timestamp | null;
+}
+

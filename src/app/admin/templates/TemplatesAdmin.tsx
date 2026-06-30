@@ -540,8 +540,8 @@ function AddTemplateModal({
         const tplData = { name: name.trim(), category, canvasJSON: canvasJSONStr, thumbnailBase64: thumb,
           canvasWidth: CW, canvasHeight: CH, status, isPremium, price: parseFloat(price) || 0, currency,
           tags: tags.split(",").map(t => t.trim()).filter(Boolean) };
-        const id = await createTemplate(tplData, uid);
-        onSaved({ id, ...tplData, usageCount: 0, viewCount: 0, createdAt: null, updatedAt: null });
+        const { id, propertyId } = await createTemplate(tplData, uid);
+        onSaved({ id, propertyId, ...tplData, usageCount: 0, viewCount: 0, createdAt: null, updatedAt: null });
       } else if (tab === "upload") {
         if (!jsonData) { setError("Please upload a template file first."); setSaving(false); return; }
         setProgress("Compressing thumbnail...");
@@ -590,8 +590,8 @@ function AddTemplateModal({
         const tplData = { name: name.trim(), category, canvasJSON: canvasJSONStr, thumbnailBase64: finalThumb,
           canvasWidth: cW, canvasHeight: cH, status, isPremium, price: parseFloat(price) || 0, currency,
           tags: tags.split(",").map(t => t.trim()).filter(Boolean) };
-        const id = await createTemplate(tplData, uid);
-        onSaved({ id, ...tplData, usageCount: 0, viewCount: 0, createdAt: null, updatedAt: null });
+        const { id, propertyId } = await createTemplate(tplData, uid);
+        onSaved({ id, propertyId, ...tplData, usageCount: 0, viewCount: 0, createdAt: null, updatedAt: null });
       }
 
     } catch (e) {
@@ -762,21 +762,6 @@ function AddTemplateModal({
                             <span key={f} className="inline-block bg-indigo-100 rounded px-1.5 py-0.5 font-semibold">{f}</span>
                           ))}
                         </div>
-                      </div>
-                    )}
-                    {/* PPTX QA checklist */}
-                    {pptxResult && (
-                      <div className="p-2.5 bg-zinc-50 border border-zinc-100 rounded-xl text-[10px] text-zinc-700">
-                        <p className="font-bold mb-1 text-zinc-800">ðŸ“ Layout QA Checklist:</p>
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
-                          <span>{pptxResult.imageCount > 0 ? "âœ…" : "âš ï¸"} {pptxResult.imageCount} image(s) extracted</span>
-                          <span>{pptxResult.textCount > 0 ? "âœ…" : "âš ï¸"} {pptxResult.textCount} text layer(s)</span>
-                          <span>âœ… Slide: {(pptxResult as any).slideWidthPx}Ã—{(pptxResult as any).slideHeightPx}px</span>
-                          <span>{(pptxResult as any).shapeCount > 0 ? "âœ…" : "â€”"} {(pptxResult as any).shapeCount ?? 0} shape(s)</span>
-                          <span>{(pptxResult as any).errors?.length === 0 ? "âœ…" : "âš ï¸"} No extraction errors</span>
-                          <span>âœ… Fonts pre-loaded</span>
-                        </div>
-                        <p className="mt-1.5 text-zinc-400 text-[9px]">Preview in editor to verify positions, fonts, and transparency before publishing.</p>
                       </div>
                     )}
                     {/* PPTX: Transparent Background toggle */}
@@ -1568,18 +1553,17 @@ export default function TemplatesAdmin({ tabBar }: { tabBar?: React.ReactNode })
                           <p className="font-bold text-[#1a0a0c] text-sm leading-tight truncate max-w-[200px]">{tpl.name}</p>
                           <p className="text-xs text-zinc-400 capitalize mt-0.5">{tpl.category}</p>
                           {/* Badges row */}
-                          <div className="flex items-center gap-1 mt-1.5 flex-wrap">
-                            {(tpl as any).source === "supabase" ? (
-                              <span className="px-1.5 py-0.5 bg-sky-50 text-sky-600 border border-sky-100 rounded text-[9px] font-bold leading-none">â˜ï¸ ZIP</span>
-                            ) : (
-                              <span className="px-1.5 py-0.5 bg-orange-50 text-orange-500 border border-orange-100 rounded text-[9px] font-bold leading-none">ðŸ”¥ Built-in</span>
+                          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                            {(tpl as any).propertyId && (
+                              <span className="px-1.5 py-0.5 bg-zinc-100 text-zinc-600 border border-zinc-200 rounded text-[10px] font-bold font-mono leading-none">
+                                {(tpl as any).propertyId}
+                              </span>
                             )}
                             {tpl.isPremium && (
                               <span className="px-1.5 py-0.5 bg-amber-50 text-amber-600 border border-amber-100 rounded text-[9px] font-bold leading-none flex items-center gap-0.5">
                                 <Crown className="w-2 h-2" />Premium
                               </span>
                             )}
-                            <span className="text-[9px] text-zinc-300 font-mono truncate">{tpl.id?.slice(0, 7)}â€¦</span>
                           </div>
                         </div>
                       </div>

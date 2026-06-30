@@ -533,12 +533,11 @@ const SITE_CONFIG_DOC = "config";
 
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
   headerMenu: [
-    { id: "hm1", label: "Home",             url: "/",                 enabled: true, order: 0, openInNewTab: false },
-    { id: "hm2", label: "Templates",        url: "/templates",        enabled: true, order: 1, openInNewTab: false },
-    { id: "hm3", label: "E-invites",        url: "/e-invites",        enabled: true, order: 2, openInNewTab: false },
-    { id: "hm4", label: "WhatsApp Invites", url: "/whatsapp-invites", enabled: true, order: 3, openInNewTab: false },
-    { id: "hm5", label: "RSVP",             url: "/rsvp",             enabled: true, order: 4, openInNewTab: false },
-    { id: "hm6", label: "Blog",             url: "/blog",             enabled: true, order: 5, openInNewTab: false },
+      { id: "hm2", label: "E-invites",        url: "/e-invites",        enabled: true, order: 1, openInNewTab: false },
+      { id: "hm3", label: "Wedding Website",  url: "/wedding-website",  enabled: true, order: 2, openInNewTab: false },
+      { id: "hm4", label: "Whatsapp Invites", url: "/whatsapp-invites", enabled: true, order: 3, openInNewTab: false },
+      { id: "hm5", label: "RSVP",             url: "/rsvp",             enabled: true, order: 4, openInNewTab: false },
+      { id: "hm6", label: "Blog",             url: "/blog",             enabled: true, order: 5, openInNewTab: false },
   ],
   footerLinks: [
     { id: "fl1", label: "Privacy Policy",       url: "/privacy-policy",       enabled: true, order: 0, openInNewTab: false },
