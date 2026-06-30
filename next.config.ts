@@ -1,8 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
   trailingSlash: false,
-  images: { unoptimized: true }, // Keeping unoptimized images if using Firebase Storage directly, etc.
+  images: { unoptimized: true },
 };
 
 export default nextConfig;
