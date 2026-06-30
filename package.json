@@ -7,8 +7,8 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/setup-standalone.js",
-    "start": "node server.js",
+    "build": "next build --webpack",
+    "start": "next start",
     "lint": "eslint"
   },
   "dependencies": {
