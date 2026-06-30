@@ -1,0 +1,1 @@
+self.__SSG_MANIFEST=new Set(["\u002Fcard\u002F[invitationId]","\u002Feditor\u002F[templateId]","\u002Fshare\u002F[invitationId]"]);self.__SSG_MANIFEST_CB&&self.__SSG_MANIFEST_CB()
