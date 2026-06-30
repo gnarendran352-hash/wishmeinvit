@@ -120,6 +120,7 @@ export interface HomepageSettings {
   // Explore Categories section
   categoriesSectionTitle: string;
   categoriesSectionSubtitle: string;
+  categoryTemplates?: Record<string, string>;
   // Recent Designs section
   recentSectionTitle: string;
   recentSectionEnabled: boolean;
@@ -153,6 +154,8 @@ export interface HomepageSettings {
   trendingTemplates: string[];
   tamilTemplates: string[];
   whatsappTemplates: string[];
+  weddingWebsiteTemplates: string[];
+  testimonialsTemplates: string[];
 }
 
 const defaultHomepageSettings: HomepageSettings = {
@@ -164,6 +167,7 @@ const defaultHomepageSettings: HomepageSettings = {
   promoBannerEnabled: true,
   categoriesSectionTitle: "Explore by Category",
   categoriesSectionSubtitle: "Find the perfect template for your special day",
+  categoryTemplates: {},
   recentSectionTitle: "Recent Designs",
   recentSectionEnabled: true,
   trendingSectionTitle: "Trending Invitation Templates",
@@ -180,8 +184,14 @@ const defaultHomepageSettings: HomepageSettings = {
   whatsappSectionTitle: "WhatsApp Invitation Templates",
   whatsappSectionOrder: 3,
   whatsappSectionLimit: 4,
+  weddingWebsiteSectionEnabled: true,
   weddingWebsiteSectionTitle: "Explore Wedding Website Templates",
+  weddingWebsiteSectionOrder: 4,
+  weddingWebsiteSectionLimit: 4,
+  testimonialsSectionEnabled: true,
   testimonialsSectionTitle: "Loved by Thousands of Couples",
+  testimonialsSectionOrder: 5,
+  testimonialsSectionLimit: 4,
   newsletterHeading: "Stay Updated",
   newsletterDescription: "Subscribe to our newsletter for the latest templates, wedding tips, and exclusive offers.",
   newsletterButtonText: "Subscribe",
@@ -190,6 +200,8 @@ const defaultHomepageSettings: HomepageSettings = {
   trendingTemplates: [],
   tamilTemplates: [],
   whatsappTemplates: [],
+  weddingWebsiteTemplates: [],
+  testimonialsTemplates: [],
 };
 
 export async function getHomepageSettings(): Promise<HomepageSettings> {

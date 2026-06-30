@@ -23,6 +23,7 @@ import { FRAMES, BORDERS, ELEMENTS, BACKGROUNDS } from "@/lib/assets";
 import { GOOGLE_FONTS as FONTS, loadGoogleFont, FONT_CATEGORIES } from "@/lib/fonts";
 import type { WeddingTemplate, AssetItem, FabricObjectJSON } from "@/lib/types";
 import { loadTemplatePreserved, validateTemplateImport, type ValidationResult } from "@/lib/templatePreserver";
+import { injectBrandingLayer } from "@/lib/branding";
 import { trackEvent, incrementTemplateUsage } from "@/lib/adminFirestore";
 import { parsePdfToImages } from "@/lib/pdfParser";
 import {
@@ -572,7 +573,8 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
 
       let importValidation: ValidationResult;
       try {
-        const result = await loadTemplatePreserved(canvas, template.canvasJSON);
+        const brandedJSON = injectBrandingLayer(template.canvasJSON, template.isPremium, template.showBranding);
+        const result = await loadTemplatePreserved(canvas, brandedJSON);
         importValidation = result.validation;
       } catch (err) {
         console.error("Template load failed:", err);
@@ -591,11 +593,13 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
             }
           }
           
-          await canvas.loadFromJSON({
+          const fallbackCanvasJSON = {
             version: "6.0.0",
             objects: fallbackObjects,
             background: fallbackBg || "#FFFEF5",
-          });
+          };
+          const brandedFallbackJSON = injectBrandingLayer(fallbackCanvasJSON as any, template.isPremium, template.showBranding);
+          await canvas.loadFromJSON(brandedFallbackJSON);
           canvas.renderAll();
           importValidation = { passed: false, checks: [], errors: [`Load error: ${err}`], warnings: [] };
         } catch (fallbackErr) {

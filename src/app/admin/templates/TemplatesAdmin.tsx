@@ -997,15 +997,22 @@ function PricingModal({
   uid: string;
 }) {
   const [isPremium, setIsPremium] = useState(template.isPremium);
+  const [showBranding, setShowBranding] = useState(template.showBranding ?? !template.isPremium);
   const [price,     setPrice]     = useState(String(template.price || 0));
   const [currency,  setCurrency]  = useState(template.currency || "INR");
   const [saving,    setSaving]    = useState(false);
 
+  // Auto-update default branding toggle if premium status changes and they haven't explicitly set it yet
+  useEffect(() => {
+    if (isPremium) setShowBranding(false);
+    else setShowBranding(true);
+  }, [isPremium]);
+
   const handleSave = async () => {
     setSaving(true);
     try {
-      await updateTemplatePricing(template.id!, isPremium, parseFloat(price) || 0, currency, uid);
-      onSaved({ isPremium, price: parseFloat(price) || 0, currency });
+      await updateTemplatePricing(template.id!, isPremium, showBranding, parseFloat(price) || 0, currency, uid);
+      onSaved({ isPremium, showBranding, price: parseFloat(price) || 0, currency });
     } finally { setSaving(false); }
   };
 
@@ -1041,6 +1048,16 @@ function PricingModal({
                 className="flex-1 border border-zinc-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[#722F37]/50" />
             </div>
           )}
+
+          <div className="mt-2">
+            <label className="flex items-center gap-3 cursor-pointer p-3 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-colors">
+              <input type="checkbox" checked={showBranding} onChange={e => setShowBranding(e.target.checked)} className="accent-[#722F37] w-4 h-4" />
+              <div className="flex flex-col">
+                <span className="text-sm font-bold text-[#1a0a0c]">Show Branding Watermark</span>
+                <span className="text-xs text-zinc-500">Injects "wishmeinvites.com" into canvas & exports.</span>
+              </div>
+            </label>
+          </div>
 
           <div className="p-3 bg-zinc-50 rounded-xl text-sm text-zinc-600 font-medium">
             Public display: <strong className="text-[#1a0a0c]">

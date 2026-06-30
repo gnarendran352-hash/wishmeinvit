@@ -13,11 +13,13 @@ function addBrandingStrip(canvas: fabric.Canvas, fabricMod: any): fabric.Object[
   const H = canvas.getHeight();
 
   const bg = new fabricMod.Rect({
-    left:             0,
-    top:              H - BRAND_STRIP_HEIGHT,
+    left:             W / 2,
+    top:              H - BRAND_STRIP_HEIGHT / 2,
+    originX:          "center",
+    originY:          "center",
     width:            W,
     height:           BRAND_STRIP_HEIGHT,
-    fill:             "rgba(0,0,0,0.55)",
+    fill:             "#ffffff", // White background
     selectable:       false,
     evented:          false,
     hasControls:      false,
@@ -32,9 +34,8 @@ function addBrandingStrip(canvas: fabric.Canvas, fabricMod: any): fabric.Object[
     originX:          "center",
     originY:          "center",
     fontSize:         Math.round(BRAND_STRIP_HEIGHT * 0.42),
-    fill:             "#ffffff",
+    fill:             "#ec4899", // Logo Color
     fontFamily:       "Georgia, serif",
-    fontStyle:        "italic",
     fontWeight:       "700",
     charSpacing:      80,
     selectable:       false,

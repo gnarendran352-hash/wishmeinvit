@@ -47,6 +47,17 @@ export default async function HomePage() {
     // If Firebase fails, continue
   }
 
+  // Deduplicate templates by propertyId (Firebase takes precedence if duplicates exist)
+  const dedupedMap = new Map<string, any>();
+  templates.forEach(t => {
+    if (t.propertyId) {
+      dedupedMap.set(t.propertyId, t);
+    } else {
+      dedupedMap.set(t.id, t);
+    }
+  });
+  templates = Array.from(dedupedMap.values());
+
 
   // Always render the full HomePageClient with live template data
   return <HomePageClient templates={templates} />;

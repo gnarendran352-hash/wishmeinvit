@@ -68,9 +68,36 @@ export default function HomepageBuilderAdminPage() {
   };
 
   const handleArrayChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const vals = e.target.value.split(",").map(s => s.trim()).filter(Boolean);
-    setSettings(prev => ({ ...prev, [e.target.name]: vals }));
+    // Keep empty strings while typing to preserve trailing commas
+    const rawValue = e.target.value;
+    const vals = rawValue.split(",").map(s => s.trimStart());
+    
+    // Only remove completely empty entries if they are not the last trailing comma
+    const cleanedVals = vals.filter((val, idx) => val !== "" || idx === vals.length - 1);
+    
+    // If the entire input is empty, save an empty array
+    if (rawValue.trim() === "") {
+      setSettings(prev => ({ ...prev, [e.target.name]: [] }));
+    } else {
+      setSettings(prev => ({ ...prev, [e.target.name]: cleanedVals }));
+    }
   };
+
+  const handleCategoryTemplateChange = (category: string, value: string) => {
+    setSettings((prev) => ({
+      ...prev,
+      categoryTemplates: {
+        ...(prev.categoryTemplates || {}),
+        [category]: value.trim()
+      }
+    }));
+  };
+
+  const exploreCategoriesList = [
+    "Wedding", "House Warming", "Baby Shower", "Ear Piercing", "Sastiaporthi",
+    "Birthday", "Engagement", "Birth Announcement", "Naming Ceremony",
+    "Half Saree", "Arangetram"
+  ];
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
@@ -138,7 +165,62 @@ export default function HomepageBuilderAdminPage() {
             </div>
           </div>
 
-          {/* Trending Section */}
+          {/* ── PROMO BANNER ── */}
+          <div className="p-8 border-b border-zinc-100">
+            <h2 className="text-lg font-bold text-zinc-900 mb-6 flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+              Promo Banner
+            </h2>
+            <div className="mb-6">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" name="promoBannerEnabled" checked={!!settings.promoBannerEnabled} onChange={handleChange} className="w-4 h-4" />
+                <span className="text-sm font-bold text-zinc-700">Enable Promo Banner</span>
+              </label>
+            </div>
+            <div className="max-w-3xl">
+              <label className="block text-sm font-bold text-zinc-700 mb-2">Banner Text</label>
+              <input type="text" name="promoBannerText" value={settings.promoBannerText || ""} onChange={handleChange} className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-sm" />
+            </div>
+          </div>
+
+          {/* ── CATEGORIES SECTION ── */}
+          <div className="p-8 border-b border-zinc-100">
+            <h2 className="text-lg font-bold text-zinc-900 mb-6 flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-purple-500"></span>
+              Explore Categories Section
+            </h2>
+            <div className="grid grid-cols-1 gap-6 max-w-3xl mb-8">
+              <div>
+                <label className="block text-sm font-bold text-zinc-700 mb-2">Section Title</label>
+                <input type="text" name="categoriesSectionTitle" value={settings.categoriesSectionTitle || ""} onChange={handleChange} className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-zinc-700 mb-2">Section Subtitle</label>
+                <input type="text" name="categoriesSectionSubtitle" value={settings.categoriesSectionSubtitle || ""} onChange={handleChange} className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-sm" />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-bold text-zinc-700 mb-4">Category Cover Templates (Property IDs)</label>
+              <p className="text-xs text-zinc-500 mb-4">Enter a specific Property ID (e.g. WMI-WI-01) for a category to use that template's cover image instead of the default placeholder.</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl">
+                {exploreCategoriesList.map(cat => (
+                  <div key={cat} className="flex items-center gap-3">
+                    <span className="w-40 text-sm font-semibold text-zinc-600">{cat}</span>
+                    <input 
+                      type="text" 
+                      placeholder="Property ID" 
+                      value={settings.categoryTemplates?.[cat] || ""}
+                      onChange={(e) => handleCategoryTemplateChange(cat, e.target.value)}
+                      className="flex-1 px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-sm" 
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* ── TRENDING SECTION ── */}
           <div className="p-8 border-b border-zinc-100">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
@@ -275,21 +357,69 @@ export default function HomepageBuilderAdminPage() {
             </div>
           </div>
 
-          {/* Custom Section Titles */}
+          {/* Wedding Website Section */}
           <div className="p-8 border-b border-zinc-100">
-            <h2 className="text-lg font-bold text-zinc-900 mb-6 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#722F37]"></span>
-              Custom Text Sections
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
-              <div>
-                <label className="block text-sm font-bold text-zinc-700 mb-2">Wedding Website Title</label>
-                <input type="text" name="weddingWebsiteSectionTitle" value={settings.weddingWebsiteSectionTitle || ""} onChange={handleChange} placeholder="Explore Wedding Website Templates" className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-sm" />
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+                Wedding Website Templates Section
+              </h2>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" name="weddingWebsiteSectionEnabled" checked={!!settings.weddingWebsiteSectionEnabled} onChange={handleChange} className="w-4 h-4" />
+                <span className="text-sm font-bold text-zinc-700">Enable Section</span>
+              </label>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-3xl">
+              <div className="md:col-span-2">
+                <label className="block text-sm font-bold text-zinc-700 mb-2">Title</label>
+                <input type="text" name="weddingWebsiteSectionTitle" value={settings.weddingWebsiteSectionTitle || ""} onChange={handleChange} className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-sm" />
               </div>
               <div>
-                <label className="block text-sm font-bold text-zinc-700 mb-2">Testimonials Title</label>
-                <input type="text" name="testimonialsSectionTitle" value={settings.testimonialsSectionTitle || ""} onChange={handleChange} placeholder="Loved by Thousands of Couples" className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-sm" />
+                <label className="block text-sm font-bold text-zinc-700 mb-2">Display Limit</label>
+                <input type="number" name="weddingWebsiteSectionLimit" value={settings.weddingWebsiteSectionLimit || 4} onChange={handleChange} className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-sm" />
               </div>
+              <div>
+                <label className="block text-sm font-bold text-zinc-700 mb-2">Display Order</label>
+                <input type="number" name="weddingWebsiteSectionOrder" value={settings.weddingWebsiteSectionOrder || 4} onChange={handleChange} className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-sm" />
+              </div>
+            </div>
+            <div className="mt-6 max-w-4xl">
+              <label className="block text-sm font-bold text-zinc-700 mb-2">Featured Templates (Overrides Wedding Website)</label>
+              <input type="text" name="weddingWebsiteTemplates" value={(settings.weddingWebsiteTemplates || []).join(", ")} onChange={handleArrayChange} placeholder="e.g. WMI-WI-01, WMI-WI-02" className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-sm" />
+              <p className="text-xs text-zinc-400 mt-2">Enter specific Property IDs separated by commas to override the Wedding Website feed.</p>
+            </div>
+          </div>
+
+          {/* Testimonials Section */}
+          <div className="p-8 border-b border-zinc-100">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-pink-500"></span>
+                Loved by Thousands of Couples Section
+              </h2>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" name="testimonialsSectionEnabled" checked={!!settings.testimonialsSectionEnabled} onChange={handleChange} className="w-4 h-4" />
+                <span className="text-sm font-bold text-zinc-700">Enable Section</span>
+              </label>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-3xl">
+              <div className="md:col-span-2">
+                <label className="block text-sm font-bold text-zinc-700 mb-2">Title</label>
+                <input type="text" name="testimonialsSectionTitle" value={settings.testimonialsSectionTitle || ""} onChange={handleChange} className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-zinc-700 mb-2">Display Limit</label>
+                <input type="number" name="testimonialsSectionLimit" value={settings.testimonialsSectionLimit || 4} onChange={handleChange} className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-zinc-700 mb-2">Display Order</label>
+                <input type="number" name="testimonialsSectionOrder" value={settings.testimonialsSectionOrder || 5} onChange={handleChange} className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-sm" />
+              </div>
+            </div>
+            <div className="mt-6 max-w-4xl">
+              <label className="block text-sm font-bold text-zinc-700 mb-2">Featured Templates (Overrides Testimonials)</label>
+              <input type="text" name="testimonialsTemplates" value={(settings.testimonialsTemplates || []).join(", ")} onChange={handleArrayChange} placeholder="e.g. WMI-WI-01, WMI-WI-02" className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-sm" />
+              <p className="text-xs text-zinc-400 mt-2">Enter specific Property IDs separated by commas to override the Testimonials feed.</p>
             </div>
           </div>
 

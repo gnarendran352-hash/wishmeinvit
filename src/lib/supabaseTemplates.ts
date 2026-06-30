@@ -20,6 +20,7 @@ export interface SupabaseTemplate {
   updated_at:   string;
   // Optional display fields
   isPremium?:   boolean;
+  showBranding?: boolean;
   price?:       string | number;
   currency?:    string;
   canvas_data?: string | null;
@@ -78,9 +79,17 @@ export async function updateSupabaseTemplate(
   id: string,
   data: Partial<Omit<SupabaseTemplate, "id" | "created_at">>
 ): Promise<void> {
+  // We don't generate propertyId for Supabase templates since the column doesn't exist
+  // and they are managed differently than Firestore templates.
+  const finalData = { ...data, updated_at: new Date().toISOString() };
+  // Remove fields that only exist in our frontend type but not in the Supabase schema cache
+  delete finalData.isPremium;
+  delete finalData.showBranding;
+  delete finalData.propertyId;
+  
   const { error } = await supabase
     .from("templates")
-    .update({ ...data, updated_at: new Date().toISOString() })
+    .update(finalData)
     .eq("id", id);
   if (error) throw new Error(error.message);
 }

@@ -4,8 +4,8 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Heart } from "lucide-react";
 
-export default function ProductCard({ img, name, subtitle, price, templateId, isPremium, canvasJson }: {
-  img: string; name: string; subtitle: string; price: string; templateId?: string; isPremium?: boolean; canvasJson?: any;
+export default function ProductCard({ img, name, subtitle, price, templateId, isPremium, propertyId, canvasJson }: {
+  img: string; name: string; subtitle: string; price: string; templateId?: string; isPremium?: boolean; propertyId?: string; canvasJson?: any;
 }) {
   const [liked, setLiked] = useState(false);
   const [liveImg, setLiveImg] = useState<string | null>(null);
@@ -69,7 +69,14 @@ export default function ProductCard({ img, name, subtitle, price, templateId, is
         </div>
         <div className="p-3">
           <h3 className="font-bold text-[#2b2b2b] text-sm leading-tight" style={{ fontFamily: "var(--font-heading)" }}>{name}</h3>
-          <p className="text-zinc-400 text-xs mt-0.5">{subtitle}</p>
+          <div className="flex items-center gap-2 mt-1">
+            <p className="text-zinc-400 text-xs">{subtitle}</p>
+            {propertyId && (
+              <span className="text-[9px] font-bold text-zinc-400 bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200">
+                {propertyId}
+              </span>
+            )}
+          </div>
           <div className="mt-2 flex md:hidden">
             <span className="text-[10px] text-[#ec4899] font-bold">Customize ➔</span>
           </div>

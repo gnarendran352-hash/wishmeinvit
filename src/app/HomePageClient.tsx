@@ -82,14 +82,7 @@ const FAQS = [
     a: "Yes, we fully support multi-language text inputs. You can type or paste your invitation wording in Tamil, Telugu, Hindi, or any other language supported by your keyboard." },
 ];
 
-const ARTICLES = [
-  { img: "/wishmeinvites/tamil-inviites-01.jpg", title: "Top 10 Hindu Wedding Invitation Trends for 2026", date: "May 10, 2026", read: "5 min read" },
-  { img: "/wishmeinvites/tamil-inviites-02.jpg", title: "How to Create the Perfect Wedding Website",        date: "May 08, 2026", read: "4 min read" },
-  { img: "/wishmeinvites/tamil-inviites-03.jpg", title: "Best Tamil Wedding Invitation Wording Ideas",    date: "May 05, 2026", read: "6 min read" },
-  { img: "/wishmeinvites/tamil-inviites-04.jpg", title: "Why QR Code Invitations Are the Future",           date: "May 03, 2026", read: "4 min read" },
-];
-
-const FOOTER_LINKS = {
+  const FOOTER_LINKS = {
   "Quick Links":     ["Home","About Us","How It Works","Pricing","FAQ"],
   "Invitations":     ["Wedding Invitations","Engagement Invitations","Reception Invitations","Save The Date","All Categories"],
   "Wedding Website": ["Features","Examples","RSVP Management","Pricing"],
@@ -104,8 +97,8 @@ const FILTER_CATS = ["All","Wedding","Engagement","House Warming","Baby Shower",
 /* ─────────────────────────────────────────────
    SHARED COMPONENTS
 ───────────────────────────────────────────── */
-function ProductCard({ img, name, subtitle, price, templateId, isPremium, canvasJson }: {
-  img: string; name: string; subtitle: string; price: string; templateId?: string; isPremium?: boolean; canvasJson?: any;
+function ProductCard({ img, name, subtitle, price, templateId, isPremium, propertyId, canvasJson }: {
+  img: string; name: string; subtitle: string; price: string; templateId?: string; isPremium?: boolean; propertyId?: string; canvasJson?: any;
 }) {
   const [liked, setLiked] = useState(false);
   const [liveImg, setLiveImg] = useState<string | null>(null);
@@ -170,7 +163,14 @@ function ProductCard({ img, name, subtitle, price, templateId, isPremium, canvas
         </div>
         <div className="p-3">
           <h3 className="font-bold text-[#2b2b2b] text-sm leading-tight" style={{ fontFamily: "var(--font-heading)" }}>{name}</h3>
-          <p className="text-zinc-400 text-xs mt-0.5">{subtitle}</p>
+          <div className="flex items-center gap-2 mt-1">
+            <p className="text-zinc-400 text-xs">{subtitle}</p>
+            {propertyId && (
+              <span className="text-[9px] font-bold text-zinc-400 bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200">
+                {propertyId}
+              </span>
+            )}
+          </div>
           <div className="mt-2 flex md:hidden">
             <span className="text-[10px] text-[#ec4899] font-bold">Customize →</span>
           </div>
@@ -206,11 +206,10 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
 
   const categoriesRef = useRef<HTMLDivElement>(null);
   const recentRef     = useRef<HTMLDivElement>(null);
-  const articlesRef   = useRef<HTMLDivElement>(null);
 
   // Auto-scroll carousels
   useEffect(() => {
-    const refs = [categoriesRef, recentRef, articlesRef];
+    const refs = [categoriesRef, recentRef];
     const intervals = refs.map((ref) =>
       setInterval(() => {
         const el = ref.current;
@@ -457,24 +456,35 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
             <div ref={categoriesRef}
               className="flex gap-4 overflow-x-auto pb-4 no-scrollbar"
               style={{ scrollbarWidth: "none", scrollBehavior: "smooth" }}>
-              {EXPLORE_CATEGORIES.map((cat, i) => (
-                <Link key={i} href={`/templates?category=${encodeURIComponent(cat.label.split("\n")[0].replace(" Invitation","").replace(" Ceremony","").replace(" Announcement","").trim())}`}
-                  className="flex-shrink-0 w-[260px] md:w-[300px] group relative rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 block">
-                  <div className="relative" style={{ paddingTop: "70%" }}>
-                    <img src={cat.img} alt={cat.label.replace("\n", " ")}
-                      className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                    <div className="absolute inset-0" style={{ background: "linear-gradient(to top,rgba(0,0,0,0.65) 0%,rgba(0,0,0,0.1) 60%,transparent 100%)" }} />
-                    <div className="absolute bottom-0 left-0 right-0 p-4 flex items-end justify-between">
-                      <h3 className="text-white font-bold text-base leading-tight" style={{ fontFamily: "var(--font-heading)" }}>
-                        {cat.label.split("\n").map((line, j) => <span key={j} className="block">{line}</span>)}
-                      </h3>
-                      <span className="flex items-center gap-1 text-white text-xs font-semibold bg-white/20 backdrop-blur-sm px-3 py-1.5 rounded-full hover:bg-[#ec4899] transition-colors">
-                        Create Now <ArrowRight className="w-3 h-3" />
-                      </span>
+              {EXPLORE_CATEGORIES.map((cat, i) => {
+                const catKey = cat.label.split("\n")[0].trim();
+                const propertyId = homepageConfig?.categoryTemplates?.[catKey];
+                let bgImg = cat.img;
+                if (propertyId) {
+                  const matchedTpl = templates.find(t => t.propertyId?.toLowerCase() === propertyId.toLowerCase());
+                  if (matchedTpl) {
+                    bgImg = matchedTpl.preview_url || matchedTpl.thumbnail || matchedTpl.img || cat.img;
+                  }
+                }
+                return (
+                  <Link key={i} href={`/templates?category=${encodeURIComponent(cat.label.split("\n")[0].replace(" Invitation","").replace(" Ceremony","").replace(" Announcement","").trim())}`}
+                    className="flex-shrink-0 w-[260px] md:w-[300px] group relative rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 block">
+                    <div className="relative" style={{ paddingTop: "70%" }}>
+                      <img src={bgImg} alt={cat.label.replace("\n", " ")}
+                        className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                      <div className="absolute inset-0" style={{ background: "linear-gradient(to top,rgba(0,0,0,0.65) 0%,rgba(0,0,0,0.1) 60%,transparent 100%)" }} />
+                      <div className="absolute bottom-0 left-0 right-0 p-4 flex items-end justify-between">
+                        <h3 className="text-white font-bold text-base leading-tight" style={{ fontFamily: "var(--font-heading)" }}>
+                          {cat.label.split("\n").map((line, j) => <span key={j} className="block">{line}</span>)}
+                        </h3>
+                        <span className="flex items-center gap-1 text-white text-xs font-semibold bg-white/20 backdrop-blur-sm px-3 py-1.5 rounded-full hover:bg-[#ec4899] transition-colors">
+                          Create Now <ArrowRight className="w-3 h-3" />
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                </Link>
-              ))}
+                  </Link>
+                );
+              })}
             </div>
             <button onClick={() => categoriesRef.current?.scrollBy({ left: -400, behavior: "smooth" })}
               className="hidden md:flex absolute -left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white rounded-full shadow-lg items-center justify-center hover:bg-pink-50 transition-colors z-10">
@@ -511,8 +521,9 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
                 isPremium: t.isPremium,
                 propertyId: t.propertyId,
               }));
-              if (homepageConfig?.popularTemplates && homepageConfig.popularTemplates.length > 0) {
-                const ids = homepageConfig.popularTemplates.map(id => id.trim().toLowerCase());
+              const validIds = homepageConfig?.popularTemplates?.filter(id => id && id.trim() !== "") || [];
+              if (validIds.length > 0) {
+                const ids = validIds.map(id => id.trim().toLowerCase());
                 displayTemplates = displayTemplates.filter(t => t.propertyId && ids.includes(t.propertyId.toLowerCase()));
                 // Sort to match the exact order entered in the admin panel
                 displayTemplates.sort((a, b) => ids.indexOf(a.propertyId!.toLowerCase()) - ids.indexOf(b.propertyId!.toLowerCase()));
@@ -528,7 +539,7 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
                   let textColor = isDark ? "#D4AF37" : "#722F37";
 
                   return (
-                    <div key={item.id || i} className="min-w-[200px] md:min-w-[240px] snap-start flex-shrink-0">
+                    <div key={item.id || i} className="w-[160px] md:w-[220px] snap-start flex-shrink-0">
                       <div className="group relative flex flex-col bg-white rounded-2xl border border-[#D4AF37]/15 shadow-sm hover:shadow-2xl transition-all duration-300 overflow-hidden hover:-translate-y-1.5 h-full">
 
                         {/* Template preview */}
@@ -584,6 +595,13 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
                           <h3 className="font-heading font-bold text-xs sm:text-sm text-[#2C2C2C] leading-tight line-clamp-1">
                             {item.name}
                           </h3>
+                          {item.propertyId && (
+                            <div className="flex">
+                              <span className="text-[9px] font-bold text-zinc-400 bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200">
+                                {item.propertyId}
+                              </span>
+                            </div>
+                          )}
                           <div className="mt-auto pt-2">
                             <Link href={item.id ? `/editor/${item.id}` : "/templates"}
                               className={`w-full py-2 rounded-lg text-xs font-bold text-center transition-all shadow-sm flex items-center justify-center gap-1 ${
@@ -636,12 +654,14 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {(() => {
-                let sectionTpls = templates.filter(t => (trendFilter === "All" || (t.category && t.category.toLowerCase().includes(trendFilter.toLowerCase()))) && t.preview_url);
-                if (homepageConfig?.trendingTemplates && homepageConfig.trendingTemplates.length > 0) {
-                  const ids = homepageConfig.trendingTemplates.map(id => id.trim().toLowerCase());
-                  sectionTpls = sectionTpls.filter(t => t.propertyId && ids.includes(t.propertyId.toLowerCase()));
+                let sectionTpls: any[] = [];
+                const validIds = homepageConfig?.trendingTemplates?.filter((id: any) => id && id.trim() !== "") || [];
+                if (validIds.length > 0) {
+                  const ids = validIds.map((id: any) => id.trim().toLowerCase());
+                  sectionTpls = templates.filter(t => t.propertyId && ids.includes(t.propertyId.toLowerCase()));
                   sectionTpls.sort((a, b) => ids.indexOf(a.propertyId!.toLowerCase()) - ids.indexOf(b.propertyId!.toLowerCase()));
                 } else {
+                  sectionTpls = templates.filter(t => (trendFilter === "All" || (t.category && t.category.toLowerCase().includes(trendFilter.toLowerCase()))) && t.preview_url);
                   sectionTpls = sectionTpls.slice(0, homepageConfig?.trendingSectionLimit || 8);
                 }
                 return sectionTpls.map((tpl, i) => (
@@ -652,6 +672,7 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
                   price={tpl.isPremium ? "Premium" : "Free"}
                   templateId={tpl.id}
                   isPremium={tpl.isPremium}
+                  propertyId={tpl.propertyId}
                   canvasJson={(tpl as any).canvas_data}
                 />
               ))})()}
@@ -670,23 +691,25 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
         <div className="max-w-7xl mx-auto">
           <div className="mb-8">
             <h2 className="text-2xl md:text-4xl font-extrabold mb-3" style={{ fontFamily: "var(--font-heading)", color: "#2b2b2b" }}>
-              Tamil Marriage Invitation Card Online
+              {homepageConfig?.tamilSectionHeading || "Tamil Marriage Invitation Card Online"}
             </h2>
             <p className="text-lg font-medium mb-3" style={{ color: "#ec4899" }}>
-              தமிழ் திருமண அழைப்பிதழ் | திருமண அழைப்பிதழ் தமிழில் | Thirumana Alaipithal
+              {homepageConfig?.tamilSectionSubheading || "தமிழ் திருமண அழைப்பிதழ் | திருமண அழைப்பிதழ் தமிழில் | Thirumana Alaipithal"}
             </p>
             <p className="text-zinc-500 max-w-2xl leading-relaxed">
-              Design your traditional Tamil wedding invitation in minutes. Free templates, Muhurtham &amp; Nakshatra fields, bilingual editor, instant PDF &amp; WhatsApp download.
+              {homepageConfig?.tamilSectionDescription || "Design your traditional Tamil wedding invitation in minutes. Free templates, Muhurtham & Nakshatra fields, bilingual editor, instant PDF & WhatsApp download."}
             </p>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {(() => {
-              let sectionTpls = templates.filter(t => ((t.category && t.category.toLowerCase().includes("tamil")) || (t.tags && t.tags.includes("tamil"))) && t.preview_url);
-              if (homepageConfig?.tamilTemplates && homepageConfig.tamilTemplates.length > 0) {
-                const ids = homepageConfig.tamilTemplates.map(id => id.trim().toLowerCase());
-                sectionTpls = sectionTpls.filter(t => t.propertyId && ids.includes(t.propertyId.toLowerCase()));
+              let sectionTpls: any[] = [];
+              const validIds = homepageConfig?.tamilTemplates?.filter((id: any) => id && id.trim() !== "") || [];
+              if (validIds.length > 0) {
+                const ids = validIds.map((id: any) => id.trim().toLowerCase());
+                sectionTpls = templates.filter(t => t.propertyId && ids.includes(t.propertyId.toLowerCase()));
                 sectionTpls.sort((a, b) => ids.indexOf(a.propertyId!.toLowerCase()) - ids.indexOf(b.propertyId!.toLowerCase()));
               } else {
+                sectionTpls = templates.filter(t => ((t.category && t.category.toLowerCase().includes("tamil")) || (t.tags && t.tags.includes("tamil"))) && t.preview_url);
                 sectionTpls = sectionTpls.slice(0, homepageConfig?.tamilSectionLimit || 4);
               }
               return sectionTpls.map((item: any, i: number) => (
@@ -736,14 +759,15 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {(() => {
-              let sectionTpls = templates.filter(t => (t.category && t.category.toLowerCase().includes("whatsapp")) || (t.tags && t.tags.includes("whatsapp")));
-              sectionTpls = sectionTpls.filter(t => waFilter === "All" || (t.category && t.category.toLowerCase().includes(waFilter.toLowerCase())));
-              
-              if (homepageConfig?.whatsappTemplates && homepageConfig.whatsappTemplates.length > 0) {
-                const ids = homepageConfig.whatsappTemplates.map(id => id.trim().toLowerCase());
-                sectionTpls = sectionTpls.filter(t => t.propertyId && ids.includes(t.propertyId.toLowerCase()));
+              let sectionTpls: any[] = [];
+              const validIds = homepageConfig?.whatsappTemplates?.filter((id: any) => id && id.trim() !== "") || [];
+              if (validIds.length > 0) {
+                const ids = validIds.map((id: any) => id.trim().toLowerCase());
+                sectionTpls = templates.filter(t => t.propertyId && ids.includes(t.propertyId.toLowerCase()));
                 sectionTpls.sort((a, b) => ids.indexOf(a.propertyId!.toLowerCase()) - ids.indexOf(b.propertyId!.toLowerCase()));
               } else {
+                sectionTpls = templates.filter(t => (t.category && t.category.toLowerCase().includes("whatsapp")) || (t.tags && t.tags.includes("whatsapp")));
+                sectionTpls = sectionTpls.filter(t => waFilter === "All" || (t.category && t.category.toLowerCase().includes(waFilter.toLowerCase())));
                 sectionTpls = sectionTpls.slice(0, homepageConfig?.whatsappSectionLimit || 4);
               }
               
@@ -770,6 +794,58 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
           </div>
         </div>
       </section>
+
+      {/* 🔹 WEDDING WEBSITE TEMPLATES 🔹 */}
+      {homepageConfig?.weddingWebsiteSectionEnabled !== false && (
+        <section className="py-12 px-5 md:px-10">
+          <div className="max-w-7xl mx-auto">
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="text-xl md:text-3xl font-extrabold" style={{ fontFamily: "var(--font-heading)", color: "#2b2b2b" }}>
+                {homepageConfig?.weddingWebsiteSectionTitle || "Explore Wedding Website Templates"}
+              </h2>
+              <Link href="/templates" className="hidden md:flex items-center gap-1 text-sm font-semibold" style={{ color: "#ec4899" }}>
+                View All <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {(() => {
+                let sectionTpls: any[] = [];
+                const validIds = homepageConfig?.weddingWebsiteTemplates?.filter((id: any) => id && id.trim() !== "") || [];
+                if (validIds.length > 0) {
+                  const ids = validIds.map((id: any) => id.trim().toLowerCase());
+                  sectionTpls = templates.filter(t => t.propertyId && ids.includes(t.propertyId.toLowerCase()));
+                  sectionTpls.sort((a, b) => ids.indexOf(a.propertyId!.toLowerCase()) - ids.indexOf(b.propertyId!.toLowerCase()));
+                } else {
+                  sectionTpls = templates.filter(t => t.category && t.category.toLowerCase().includes("website"));
+                  sectionTpls = sectionTpls.slice(0, homepageConfig?.weddingWebsiteSectionLimit || 4);
+                }
+                
+                if (sectionTpls.length === 0) {
+                  sectionTpls = [
+                    { img: "https://images.unsplash.com/photo-1515934751635-c81c6bc9a2d8?w=500&q=80", name: "Classic Elegance",  price: "₹1999" },
+                    { img: "https://images.unsplash.com/photo-1511895426328-dc8714191300?w=500&q=80", name: "Royal Theme",       price: "₹1,499" },
+                    { img: "/wishmeinvites/tamil-inviites-03.jpg",                                     name: "Floral Bliss",      price: "₹1999" },
+                    { img: "/wishmeinvites/tamil-inviites-04.jpg",                                     name: "Minimalist Modern", price: "₹1799" },
+                  ] as any;
+                }
+                
+                return sectionTpls.map((item: any, i: number) => (
+                  <ProductCard key={item.id || i}
+                    img={item.preview_url || item.img || `/wishmeinvites/tamil-inviites-0${(i % 4) + 1}.jpg`}
+                    name={item.name}
+                    subtitle={item.category || "Wedding Website"}
+                    price={item.price || (item.isPremium ? "Premium" : "Free")}
+                    templateId={item.id}
+                    isPremium={item.isPremium}
+                    propertyId={item.propertyId}
+                    canvasJson={item.canvas_data}
+                  />
+                ));
+              })()}
+            </div>
+          </div>
+        </section>
+      )}
 
       </div>
 
@@ -832,41 +908,6 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
                 ))}
               </ul>
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ─── WEDDING WEBSITE TEMPLATES ─── */}
-      <section className="py-12 px-5 md:px-10">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex items-center justify-between mb-5">
-            <h2 className="text-xl md:text-3xl font-extrabold" style={{ fontFamily: "var(--font-heading)", color: "#2b2b2b" }}>
-              {homepageConfig?.weddingWebsiteSectionTitle || "Explore Wedding Website Templates"}
-            </h2>
-            <Link href="/templates" className="hidden md:flex items-center gap-1 text-sm font-semibold" style={{ color: "#ec4899" }}>
-              View All <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {(templates.filter(t => t.category && t.category.toLowerCase().includes("website")).slice(0, 4).length > 0
-              ? templates.filter(t => t.category && t.category.toLowerCase().includes("website")).slice(0, 4)
-              : [
-                  { img: "https://images.unsplash.com/photo-1515934751635-c81c6bc9a2d8?w=500&q=80", name: "Classic Elegance",  price: "₹999" },
-                  { img: "https://images.unsplash.com/photo-1511895426328-dc8714191300?w=500&q=80", name: "Royal Theme",       price: "₹1,499" },
-                  { img: "/wishmeinvites/tamil-inviites-03.jpg",                                     name: "Floral Bliss",      price: "₹999" },
-                  { img: "/wishmeinvites/tamil-inviites-04.jpg",                                     name: "Minimalist Modern", price: "₹799" },
-                ]
-            ).map((item: any, i: number) => (
-              <ProductCard key={item.id || i}
-                img={item.preview_url || item.img || `/wishmeinvites/tamil-inviites-0${(i % 4) + 1}.jpg`}
-                name={item.name}
-                subtitle={item.category || "Wedding Website"}
-                price={item.price || (item.isPremium ? "Premium" : "Free")}
-                templateId={item.id}
-                isPremium={item.isPremium}
-                canvasJson={item.canvas_data}
-              />
-            ))}
           </div>
         </div>
       </section>
@@ -986,40 +1027,6 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ─── ARTICLES / BLOG ─── */}
-      <section className="py-16 px-5 md:px-10 bg-white">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex items-center justify-between mb-8">
-            <div className="flex items-center gap-3">
-              <Heart className="w-6 h-6" style={{ color: "#ec4899" }} />
-              <h2 className="text-xl md:text-3xl font-extrabold" style={{ fontFamily: "var(--font-heading)", color: "#2b2b2b" }}>
-                {homepageConfig?.testimonialsSectionTitle || "Loved by Thousands of Couples"}
-              </h2>
-            </div>
-            <Link href="/templates" className="hidden md:flex items-center gap-1 text-sm font-semibold" style={{ color: "#ec4899" }}>
-              View All Articles <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-          <div ref={articlesRef} className="flex gap-5 overflow-x-auto pb-3 no-scrollbar" style={{ scrollbarWidth: "none" }}>
-            {ARTICLES.map((a, i) => (
-              <Link key={i} href="/templates"
-                className="flex-shrink-0 w-72 bg-white rounded-2xl border border-zinc-100 overflow-hidden shadow-sm hover:shadow-md transition-all group">
-                <div className="relative overflow-hidden" style={{ height: 160 }}>
-                  <img src={a.img} alt={a.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                </div>
-                <div className="p-4">
-                  <h4 className="font-bold text-sm text-[#2b2b2b] leading-snug mb-2" style={{ fontFamily: "var(--font-heading)" }}>
-                    {a.title}
-                  </h4>
-                  <p className="text-xs text-zinc-400">{a.date} · {a.read}</p>
-                </div>
-              </Link>
-            ))}
           </div>
         </div>
       </section>

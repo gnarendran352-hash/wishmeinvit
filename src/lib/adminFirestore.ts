@@ -196,6 +196,17 @@ export async function updateTemplate(
   data: Partial<FirestoreTemplate>,
   adminUid: string
 ): Promise<void> {
+  const existingSnap = await getDoc(doc(db, "templates", templateId));
+  const existingData = existingSnap.exists() ? existingSnap.data() : {};
+  
+  let propertyId = data.propertyId || existingData.propertyId;
+  
+  if (!propertyId && (data.category || existingData.category)) {
+    const { generatePropertyId } = await import("./propertyIdService");
+    propertyId = await generatePropertyId(data.category || existingData.category);
+    data.propertyId = propertyId;
+  }
+
   await updateDoc(doc(db, "templates", templateId), {
     ...data,
     updatedAt: serverTimestamp(),
@@ -248,14 +259,15 @@ export async function deleteTemplate(
 export async function updateTemplatePricing(
   templateId: string,
   isPremium: boolean,
+  showBranding: boolean,
   price: number,
   currency: string,
   adminUid: string
 ): Promise<void> {
   await updateDoc(doc(db, "templates", templateId), {
-    isPremium, price, currency, updatedAt: serverTimestamp(),
+    isPremium, showBranding, price, currency, updatedAt: serverTimestamp(),
   });
-  writeAdminLog(adminUid, "pricing_changed", templateId, undefined, { isPremium, price, currency }).catch(() => {});
+  writeAdminLog(adminUid, "pricing_changed", templateId, undefined, { isPremium, showBranding, price, currency }).catch(() => {});
 }
 
 /* ════════════════════════════════════════════

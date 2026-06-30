@@ -28,6 +28,7 @@ interface DisplayTemplate {
   fromSupabase: boolean;
   thumbnailBase64?: string;
   previewUrl?: string;
+  propertyId?: string;
 }
 
 /* Convert Firestore template to display shape */
@@ -35,7 +36,7 @@ function firestoreToDisplay(t: FirestoreTemplate): DisplayTemplate {
   return {
     id: t.id!, name: t.name, category: t.category,
     tags: t.tags ?? [], isPremium: t.isPremium, price: t.price, currency: t.currency,
-    fromFirestore: true, fromSupabase: false, thumbnailBase64: t.thumbnailBase64,
+    fromFirestore: true, fromSupabase: false, thumbnailBase64: t.thumbnailBase64, propertyId: t.propertyId,
   };
 }
 
@@ -101,6 +102,7 @@ function TemplatesPageContent() {
           fromFirestore: false,
           fromSupabase:  true,
           previewUrl:    t.preview_url ?? undefined,
+          propertyId:    t.propertyId,
         }));
 
         // ALWAYS merge all sources:
@@ -343,6 +345,13 @@ function TemplatesPageContent() {
                         <h3 className="font-heading font-bold text-xs sm:text-sm text-[#2C2C2C] leading-tight line-clamp-1">
                           {template.name}
                         </h3>
+                        {template.propertyId && (
+                          <div className="flex">
+                            <span className="text-[9px] font-bold text-zinc-400 bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200">
+                              {template.propertyId}
+                            </span>
+                          </div>
+                        )}
                         {/* Always-visible CTA - works on mobile too */}
                         <Link href={`/editor/${template.id}`}
                           className={`w-full py-2 rounded-lg text-xs font-bold text-center transition-all shadow-sm flex items-center justify-center gap-1 ${
