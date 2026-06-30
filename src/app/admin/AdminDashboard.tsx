@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import React, { useEffect, useState, useCallback } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
@@ -28,8 +28,9 @@ export const ADMIN_NAV = [
   { href: "/admin/homepage-builder", icon: <Globe className="w-4.5 h-4.5" />,      label: "Homepage Builder", emoji: "🏠" },
   { href: "/admin/feature-toggles", icon: <Zap className="w-4.5 h-4.5" />,         label: "Feature Toggles", emoji: "⚡" },
   { href: "/admin/system-settings", icon: <Settings className="w-4.5 h-4.5" />,    label: "System Settings", emoji: "⚙️" },
-    { href: "/admin/transactions",      icon: <Activity className="w-4.5 h-4.5" />,    label: "Transactions",   emoji: "💰" },
+  { href: "/admin/transactions",      icon: <Activity className="w-4.5 h-4.5" />,    label: "Transactions",   emoji: "💰" },
   { href: "/admin/payment-settings", icon: <Settings className="w-4.5 h-4.5" />,   label: "Payment Settings", emoji: "💳" },
+  { href: "/admin/system-diagnostics", icon: <ShieldAlert className="w-4.5 h-4.5" />, label: "System Diagnostics", emoji: "🚨" },
 ];
 
 /* ── Shared Sidebar ── */
