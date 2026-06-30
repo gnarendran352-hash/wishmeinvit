@@ -4,7 +4,7 @@
    ======================================== */
 
 import {
-  collection, doc, getDocs, setDoc, addDoc,
+  collection, doc, getDoc, getDocs, setDoc, addDoc,
   updateDoc, deleteDoc, query, where, orderBy, limit,
   serverTimestamp, increment, Timestamp, runTransaction,
 } from "firebase/firestore";

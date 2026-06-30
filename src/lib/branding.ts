@@ -39,7 +39,7 @@ export function injectBrandingLayer(
   
   if ((canvasJSON as any).width) width = (canvasJSON as any).width;
   if ((canvasJSON as any).height) height = (canvasJSON as any).height;
-  else if (canvasJSON.backgroundImage && canvasJSON.backgroundImage.width) {
+  else if (canvasJSON.backgroundImage && canvasJSON.backgroundImage.width && canvasJSON.backgroundImage.height) {
     width = canvasJSON.backgroundImage.width * (canvasJSON.backgroundImage.scaleX || 1);
     height = canvasJSON.backgroundImage.height * (canvasJSON.backgroundImage.scaleY || 1);
   }
