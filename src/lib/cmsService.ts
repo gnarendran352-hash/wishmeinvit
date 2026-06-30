@@ -142,8 +142,15 @@ export interface HomepageSettings {
   whatsappSectionOrder: number;
   whatsappSectionLimit: number;
   // Custom Sections
+  weddingWebsiteSectionEnabled?: boolean;
   weddingWebsiteSectionTitle?: string;
+  weddingWebsiteSectionOrder?: number;
+  weddingWebsiteSectionLimit?: number;
+
+  testimonialsSectionEnabled?: boolean;
   testimonialsSectionTitle?: string;
+  testimonialsSectionOrder?: number;
+  testimonialsSectionLimit?: number;
   // Newsletter
   newsletterHeading: string;
   newsletterDescription: string;
