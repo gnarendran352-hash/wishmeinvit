@@ -1,7 +1,7 @@
 ﻿"use client";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createPage, CmsPage } from "@/lib/cmsService";
+import { createPage, CmsPage } from "@/lib/api";
 import { AdminSidebar } from "../../AdminDashboard";
 import { Save, ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
@@ -24,7 +24,9 @@ export default function CreatePage() {
     ogImage: "",
     twitterCard: "",
     seoSchema: "",
-    status: "draft"
+    status: "draft",
+    createdAt: new Date(),
+    updatedAt: new Date(),
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {

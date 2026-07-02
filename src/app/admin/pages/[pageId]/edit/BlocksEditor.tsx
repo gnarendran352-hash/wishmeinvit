@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { CmsBlock, CmsBlockType } from "@/lib/cmsService";
+import { CmsBlock, CmsBlockType } from "@/lib/api";
 import { Plus, Trash2, ChevronUp, ChevronDown, Settings, Type, Image as ImageIcon, LayoutList, GripVertical } from "lucide-react";
 import dynamic from 'next/dynamic';
 

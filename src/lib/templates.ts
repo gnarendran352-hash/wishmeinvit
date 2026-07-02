@@ -22,22 +22,21 @@ function createTemplate(
   textColor: string,
   fontFamily: string,
   scriptFont: string,
-  propertyIdOrOptions?: string | {
+  _legacyPropertyId?: string | {
     hasCross?: boolean;
     hasTemple?: boolean;
     hasMoon?: boolean;
     darkTheme?: boolean;
   },
-  optionsOrUndefined?: {
+  options?: {
     hasCross?: boolean;
     hasTemple?: boolean;
     hasMoon?: boolean;
     darkTheme?: boolean;
-  }
+  },
 ): WeddingTemplate {
-  const propertyId = typeof propertyIdOrOptions === "string" ? propertyIdOrOptions : undefined;
-  const options = typeof propertyIdOrOptions === "object" ? propertyIdOrOptions : optionsOrUndefined;
-  const isDark = options?.darkTheme || false;
+  const opts = typeof _legacyPropertyId === "object" ? _legacyPropertyId : options;
+  const isDark = opts?.darkTheme || false;
   const mainTextColor = isDark ? "#FFFFFF" : textColor;
   const subTextColor  = isDark ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.6)";
 
@@ -76,21 +75,21 @@ function createTemplate(
   });
 
   // Religious / Cultural symbol at top
-  if (options?.hasCross) {
+  if (opts?.hasCross) {
     objects.push({
       type: "textbox", name: "religiousSymbol",
       text: "✝", left: 681, top: 109, width: 139,
       fontSize: 83, fontFamily: "serif", fill: accentColor,
       textAlign: "center", selectable: true,
     });
-  } else if (options?.hasTemple) {
+  } else if (opts?.hasTemple) {
     objects.push({
       type: "textbox", name: "religiousSymbol",
       text: "🪷", left: 681, top: 109, width: 139,
       fontSize: 69, fontFamily: "serif", fill: accentColor,
       textAlign: "center", selectable: true,
     });
-  } else if (options?.hasMoon) {
+  } else if (opts?.hasMoon) {
     objects.push({
       type: "textbox", name: "religiousSymbol",
       text: "☪", left: 681, top: 109, width: 139,
@@ -311,7 +310,6 @@ function createTemplate(
     tags,
     canvasWidth:  1500,
     canvasHeight: 2100,
-    propertyId: propertyId || '',
     canvasJSON,
     createdAt: new Date().toISOString(),
   };

@@ -2,8 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { AdminSidebar } from "../AdminDashboard";
-import { collection, query, orderBy, getDocs } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { getAllPurchasesAdmin } from "@/lib/api";
 import { Loader2, Activity, ExternalLink, Calendar, Search } from "lucide-react";
 
 type Transaction = {
@@ -26,9 +25,7 @@ export default function TransactionsPage() {
   useEffect(() => {
     async function fetchTransactions() {
       try {
-        const q = query(collection(db, "purchases"), orderBy("purchasedAt", "desc"));
-        const snap = await getDocs(q);
-        const data = snap.docs.map(d => ({ id: d.id, ...d.data() } as Transaction));
+        const data = await getAllPurchasesAdmin();
         setTransactions(data);
       } catch (err) {
         console.error("Failed to load transactions", err);

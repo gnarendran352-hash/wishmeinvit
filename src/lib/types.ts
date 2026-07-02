@@ -15,7 +15,6 @@ export interface WeddingTemplate {
   createdAt: string;
   isPremium?: boolean;
   showBranding?: boolean;
-  propertyId?: string;
   price?: number;
   currency?: string;
 }
@@ -243,10 +242,10 @@ export interface CmsPage {
   canonicalUrl:   string;
   robots:         string;
   viewCount:      number;
-  createdAt:      import("firebase/firestore").Timestamp | null;
-  updatedAt:      import("firebase/firestore").Timestamp | null;
-  publishedAt:    import("firebase/firestore").Timestamp | null;
-  deletedAt:      import("firebase/firestore").Timestamp | null;
+  createdAt:      Date | null;
+  updatedAt:      Date | null;
+  publishedAt:    Date | null;
+  deletedAt:      Date | null;
 }
 
 export interface MenuItem {
@@ -269,6 +268,7 @@ export interface SiteConfig {
   headerMenu:  MenuItem[];
   footerLinks: MenuItem[];
   socialLinks: SocialLink[];
+  contactInfo: { email: string; phone: string; address: string };
 }
 
 // ========================================
@@ -315,8 +315,8 @@ export interface BlogArticle {
   // Schema
   schemaType:     string;         // "Article" | "BlogPosting"
   // Timestamps
-  publishedAt:    import("firebase/firestore").Timestamp | null;
-  createdAt:      import("firebase/firestore").Timestamp | null;
-  updatedAt:      import("firebase/firestore").Timestamp | null;
+  publishedAt:    Date | null;
+  createdAt:      Date | null;
+  updatedAt:      Date | null;
 }
 

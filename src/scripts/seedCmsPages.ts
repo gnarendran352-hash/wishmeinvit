@@ -5,7 +5,7 @@ import * as path from "path";
 
 // Initialize Firebase Admin
 if (!(admin as any).apps?.length) {
-  admin.initializeApp({ projectId: "demo-project" });
+  admin.initializeApp({ projectId: "wish-me-invites" });
 }
 const db = getFirestore();
 

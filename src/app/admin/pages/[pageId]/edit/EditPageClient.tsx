@@ -5,13 +5,12 @@ import dynamic from "next/dynamic";
 import "react-quill-new/dist/quill.snow.css";
 const ReactQuill = dynamic(() => import("react-quill-new"), { ssr: false });
 import BlocksEditor from "./BlocksEditor";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import { AdminSidebar } from "../../../AdminDashboard";
 import {
   updatePage, publishPage, unpublishPage, duplicatePage,
   saveRevision, getRevisions, CmsPage, CmsPageRevision, CmsBlock,
-} from "@/lib/cmsService";
+  getPageById
+} from "@/lib/api";
 import {
   Save, ArrowLeft, Loader2, Globe, EyeOff, Copy, Eye, Clock,
   ShieldAlert, CheckCircle, AlertTriangle, Settings, Search,
@@ -185,9 +184,9 @@ export default function EditPageClient() {
 
   const handleDuplicate = async () => {
     try {
-      const newId = await duplicatePage(form as CmsPage);
+      const newPage = await duplicatePage(form.id as string);
       showToast("Page duplicated.");
-      router.push("/admin/pages/" + newId + "/edit");
+      router.push("/admin/pages/" + newPage.id + "/edit");
     } catch { showToast("Duplicate failed", false); }
   };
 
@@ -210,11 +209,9 @@ export default function EditPageClient() {
   useEffect(() => {
     async function load() {
       try {
-        const ref = doc(db, "pages", pageId);
-        const snap = await getDoc(ref);
-        if (snap.exists()) {
-          const data = snap.data() as Partial<CmsPage>;
-          setForm(prev => ({ ...prev, ...data }));
+        const data = await getPageById(pageId);
+        if (data) {
+          setForm(prev => ({ ...prev, ...(data as any) }));
           lastSavedRef.current = JSON.stringify(data);
         } else {
           showToast("Page not found", false);
@@ -850,7 +847,7 @@ export default function EditPageClient() {
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-semibold text-zinc-800">{rev.note || "Manual save"}</div>
                         <div className="text-xs text-zinc-400 mt-0.5">
-                          By {rev.editorName || "Admin"} • {rev.savedAt?.toDate ? rev.savedAt.toDate().toLocaleString() : "Just now"}
+                          {rev.savedAt instanceof Date ? rev.savedAt.toLocaleString() : (typeof rev.savedAt === 'object' && 'toDate' in rev.savedAt ? (rev.savedAt as { toDate(): Date }).toDate().toLocaleString() : "Just now")}
                         </div>
                       </div>
                       <button

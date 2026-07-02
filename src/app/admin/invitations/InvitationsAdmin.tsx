@@ -1,10 +1,7 @@
 "use client";
 import React, { useEffect, useState, useCallback } from "react";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth, db } from "@/lib/firebase";
-import { collection, getDocs, query, orderBy, deleteDoc, doc } from "firebase/firestore";
-import Link from "next/link";
-import type { Timestamp } from "firebase/firestore";
+import { getAllInvitationsAdmin, deleteInvitationAdmin } from "@/lib/api";
+
 import {
   Loader2, Search, Trash2, Eye, X, Mail, ExternalLink,
   Copy, Check, Calendar, MapPin, Heart, RefreshCw, AlertCircle,
@@ -23,7 +20,7 @@ interface Invitation {
     venueAddress?: string;
   };
   invitationUrl?: string;
-  createdAt: Timestamp | null;
+  createdAt: Date | null;
 }
 
 const PAGE_SIZE = 20;
@@ -42,18 +39,33 @@ export default function InvitationsAdmin() {
   const [page,         setPage]         = useState(1);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, user => {
-      if (!user) { window.location.href = "/admin/login"; return; }
-      setAuthed(true); setAuthLoading(false);
-    });
-    return unsub;
+    let cancelled = false;
+    async function check() {
+      try {
+        const res = await fetch("/api/auth/login", { method: "GET", headers: { "Content-Type": "application/json" } });
+        const data = await res.json().catch(() => ({ user: null }));
+        if (!cancelled) {
+          if (!res.ok || !data?.user) {
+            window.location.href = "/admin/login";
+            return;
+          }
+          setAuthed(true); setAuthLoading(false);
+        }
+      } catch {
+        if (!cancelled) {
+          window.location.href = "/admin/login";
+        }
+      }
+    }
+    check();
+    return () => { cancelled = true; };
   }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const snap = await getDocs(query(collection(db, "invitations"), orderBy("createdAt", "desc")));
-      setInvitations(snap.docs.map(d => ({ id: d.id, ...d.data() } as Invitation)));
+      const invs = await getAllInvitationsAdmin();
+      setInvitations(invs as Invitation[]);
     } catch { setError("Failed to load invitations."); }
     finally { setLoading(false); }
   }, []);
@@ -64,7 +76,7 @@ export default function InvitationsAdmin() {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
-      await deleteDoc(doc(db, "invitations", deleteTarget.id));
+      await deleteInvitationAdmin(deleteTarget.id);
       setInvitations(p => p.filter(i => i.id !== deleteTarget.id));
       setDeleteTarget(null);
     } catch { setError("Delete failed."); }
@@ -160,8 +172,7 @@ export default function InvitationsAdmin() {
                     </thead>
                     <tbody className="divide-y divide-zinc-50">
                       {paginated.map(inv => {
-                        const ts = inv.createdAt as { toDate?: () => Date } | null;
-                        const date = ts?.toDate ? ts.toDate() : null;
+                        const date = inv.createdAt ? new Date(inv.createdAt) : null;
                         return (
                           <tr key={inv.id} className="hover:bg-zinc-50/50 transition-colors">
                             <td className="px-5 py-4">
@@ -230,8 +241,7 @@ export default function InvitationsAdmin() {
               {/* ── MOBILE: card list (< md) ── */}
               <div className="md:hidden flex flex-col gap-3 mb-4">
                 {paginated.map(inv => {
-                  const ts = inv.createdAt as { toDate?: () => Date } | null;
-                  const date = ts?.toDate ? ts.toDate() : null;
+                  const date = inv.createdAt ? new Date(inv.createdAt) : null;
                   return (
                     <div key={inv.id} className="bg-white rounded-2xl border border-zinc-100 shadow-sm p-4">
                       {/* Header row */}

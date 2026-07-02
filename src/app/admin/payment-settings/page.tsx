@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import { AdminSidebar, ADMIN_NAV } from "../AdminDashboard";
-import { getPaymentSettings, updatePaymentSettings, PaymentSettings, PaymentProviderType } from "@/lib/paymentService";
+import { getPaymentSettings, updatePaymentSettings, PaymentSettings, PaymentProviderType } from "@/lib/api";
 import { Save, AlertCircle, CheckCircle2, Loader2, CreditCard, TestTube2 } from "lucide-react";
 
 export default function PaymentSettingsPage() {

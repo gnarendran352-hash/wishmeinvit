@@ -1,7 +1,5 @@
 "use client";
 import React, { useEffect, useState, useCallback } from "react";
-import { onAuthStateChanged, signOut } from "firebase/auth";
-import { auth } from "@/lib/firebase";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -11,7 +9,7 @@ import {
   ChevronRight, Zap, Globe, Copy, Check, Layers, Menu, X,
   Users, ArrowUpRight, ArrowDownRight, Sparkles, FileText, Navigation, ShieldAlert,
 } from "lucide-react";
-import { getDashboardStats, getAdminLogs, getTopTemplates } from "@/lib/adminFirestore";
+import { getDashboardStats, getAdminLogs, getTopTemplates } from "@/lib/api";
 import type { DashboardStats, AdminLog } from "@/lib/adminTypes";
 
 /* ── Shared Nav ── */
@@ -116,7 +114,7 @@ export function AdminSidebar({ active }: { active: string }) {
             <span className="flex-1">Public Site</span>
             <ExternalLink className="w-3 h-3 opacity-40" />
           </Link>
-          <button onClick={() => { signOut(auth); window.location.href = "/admin/login"; }}
+          <button onClick={async () => { await fetch("/api/auth/login", { method: "DELETE" }); window.location.href = "/admin/login"; }}
             className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-red-400 hover:text-red-600 hover:bg-red-50 transition-all text-sm font-semibold">
             <LogOut className="w-4 h-4" />
             <span>Sign Out</span>
@@ -212,11 +210,27 @@ export default function AdminDashboard() {
   const [copied,       setCopied]       = useState(false);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, user => {
-      if (!user) { window.location.href = "/admin/login"; return; }
-      setAuthed(true); setAuthLoading(false);
-    });
-    return unsub;
+    let cancelled = false;
+    async function check() {
+      try {
+        const res = await fetch("/api/auth/login", { method: "GET", headers: { "Content-Type": "application/json" } });
+        const data = await res.json().catch(() => ({ user: null }));
+        if (!cancelled) {
+          if (!res.ok || !data?.user) {
+            window.location.href = "/admin/login";
+            return;
+          }
+          setAuthed(true);
+          setAuthLoading(false);
+        }
+      } catch {
+        if (!cancelled) {
+          window.location.href = "/admin/login";
+        }
+      }
+    }
+    check();
+    return () => { cancelled = true; };
   }, []);
 
   const loadAll = useCallback(async () => {

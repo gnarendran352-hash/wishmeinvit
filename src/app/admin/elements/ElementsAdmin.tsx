@@ -1,7 +1,5 @@
 "use client";
 import React, { useEffect, useState, useCallback, useRef } from "react";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase";
 import {
   Loader2, Plus, Trash2, Eye, EyeOff, RefreshCw,
   X, AlertCircle, Upload, Layers, Check, Edit2, GripVertical,
@@ -9,7 +7,7 @@ import {
 import { AdminSidebar } from "../AdminDashboard";
 import {
   getAllElementsAdmin, createElement, updateElement, deleteElement,
-} from "@/lib/adminFirestore";
+} from "@/lib/api";
 import type { FirestoreElement, ElementCategory } from "@/lib/adminTypes";
 
 /* ── Category config ── */
@@ -124,11 +122,26 @@ export default function ElementsAdmin() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, user => {
-      if (!user) { window.location.href = "/admin/login"; return; }
-      setUid(user.uid); setAuthed(true); setAuthLoading(false);
-    });
-    return unsub;
+    let cancelled = false;
+    async function check() {
+      try {
+        const res = await fetch("/api/auth/login", { method: "GET", headers: { "Content-Type": "application/json" } });
+        const data = await res.json().catch(() => ({ user: null }));
+        if (!cancelled) {
+          if (!res.ok || !data?.user) {
+            window.location.href = "/admin/login";
+            return;
+          }
+          setUid(data.user.uid); setAuthed(true); setAuthLoading(false);
+        }
+      } catch {
+        if (!cancelled) {
+          window.location.href = "/admin/login";
+        }
+      }
+    }
+    check();
+    return () => { cancelled = true; };
   }, []);
 
   const load = useCallback(async () => {
@@ -173,7 +186,7 @@ export default function ElementsAdmin() {
     if (!uploadFile || !uploadName.trim()) { setError("Name and image are required."); return; }
     setUploading(true); setError("");
     try {
-      // Smart multi-pass compression — auto-shrinks until it fits Firestore (~700KB max)
+      // Smart multi-pass compression — auto-shrinks until it fits storage limit (~700KB max)
       const base64 = await smartCompress(uploadFile, 700);
       const sizeKB = Math.round(base64.length / 1024);
       console.log(`Element compressed to ${sizeKB}KB`);
@@ -186,8 +199,8 @@ export default function ElementsAdmin() {
         isVisible: true,
         isPremium: uploadIsPremium,
       };
-      const id = await createElement(newEl, uid);
-      setElements(prev => [...prev, { ...newEl, id, createdAt: null }]);
+      const id = (await createElement(newEl)) as any;
+      setElements(prev => [...prev, { ...(id || newEl), createdAt: null }]);
       setSuccess(`"${uploadName}" uploaded! (${sizeKB}KB)`);
       setShowUpload(false);
       setUploadName(""); setUploadCat("religious"); setUploadFile(null); setUploadPreview(null); setUploadIsPremium(false);
@@ -222,7 +235,7 @@ export default function ElementsAdmin() {
   const handleDelete = async (el: FirestoreElement) => {
     setDeletingId(el.id!);
     try {
-      await deleteElement(el.id!, uid, el.name);
+      await deleteElement(el.id!);
       setElements(prev => prev.filter(e => e.id !== el.id));
       setSuccess(`"${el.name}" deleted.`);
       setTimeout(() => setSuccess(""), 2500);
@@ -368,7 +381,7 @@ export default function ElementsAdmin() {
                       <p className="text-xs font-bold text-zinc-700 truncate" title={el.name}>{el.name}</p>
                     )}
                     <div className="flex items-center justify-between mt-1">
-                      <span className="text-[9px] text-zinc-400 capitalize">{el.category}</span>
+                      <span className="text-[9px] text-zinc-400 capitalize">{typeof el.category === "string" ? el.category : (el.category as any)?.name ?? ""}</span>
                       <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
                         el.isVisible ? "bg-emerald-50 text-emerald-600" : "bg-zinc-100 text-zinc-400"
                       }`}>{el.isVisible ? "Visible" : "Hidden"}</span>

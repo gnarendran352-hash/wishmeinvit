@@ -11,8 +11,6 @@
  * Reading window.location is safe here because this component is always client-side.
  */
 import { useEffect, useState, Suspense } from "react";
-import { getAuth, onAuthStateChanged } from "firebase/auth";
-import { app } from "@/lib/firebase";
 import { Loader2 } from "lucide-react";
 import EditorPage from "@/app/editor/[templateId]/EditorPage";
 import { PremiumProvider } from "@/context/PremiumContext";
@@ -22,16 +20,27 @@ function EditorShell() {
   const [authed, setAuthed] = useState(false);
 
   useEffect(() => {
-    const auth = getAuth(app);
-    const unsub = onAuthStateChanged(auth, (user) => {
-      if (!user) {
-        window.location.href = "/admin/login";
-      } else {
-        setAuthed(true);
+    let cancelled = false;
+    async function check() {
+      try {
+        const res = await fetch("/api/auth/login", { method: "GET", headers: { "Content-Type": "application/json" } });
+        const data = await res.json().catch(() => ({ user: null }));
+        if (!cancelled) {
+          if (!res.ok || !data?.user) {
+            window.location.href = "/admin/login";
+            return;
+          }
+          setAuthed(true);
+          setChecking(false);
+        }
+      } catch {
+        if (!cancelled) {
+          window.location.href = "/admin/login";
+        }
       }
-      setChecking(false);
-    });
-    return unsub;
+    }
+    check();
+    return () => { cancelled = true; };
   }, []);
 
   if (checking) {

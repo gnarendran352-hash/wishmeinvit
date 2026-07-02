@@ -11,9 +11,8 @@ import {
   Sparkles, Wand2, Globe, Zap,
 } from "lucide-react";
 import { TEMPLATES } from "@/lib/templates";
-import { getSiteConfig, DEFAULT_SITE_CONFIG } from "@/lib/firestore";
+import { getSiteConfig, DEFAULT_SITE_CONFIG, getHomepageSettings, HomepageSettings } from "@/lib/api";
 import type { SiteConfig } from "@/lib/types";
-import { getHomepageSettings, HomepageSettings } from "@/lib/cmsService";
 
 /* ─────────────────────────────────────────────
    CONSTANTS
@@ -97,8 +96,8 @@ const FILTER_CATS = ["All","Wedding","Engagement","House Warming","Baby Shower",
 /* ─────────────────────────────────────────────
    SHARED COMPONENTS
 ───────────────────────────────────────────── */
-function ProductCard({ img, name, subtitle, price, templateId, isPremium, propertyId, canvasJson }: {
-  img: string; name: string; subtitle: string; price: string; templateId?: string; isPremium?: boolean; propertyId?: string; canvasJson?: any;
+function ProductCard({ img, name, subtitle, price, templateId, isPremium, canvasJson }: {
+  img: string; name: string; subtitle: string; price: string; templateId?: string; isPremium?: boolean; canvasJson?: any;
 }) {
   const [liked, setLiked] = useState(false);
   const [liveImg, setLiveImg] = useState<string | null>(null);
@@ -165,9 +164,9 @@ function ProductCard({ img, name, subtitle, price, templateId, isPremium, proper
           <h3 className="font-bold text-[#2b2b2b] text-sm leading-tight" style={{ fontFamily: "var(--font-heading)" }}>{name}</h3>
           <div className="flex items-center gap-2 mt-1">
             <p className="text-zinc-400 text-xs">{subtitle}</p>
-            {propertyId && (
+            {templateId && (
               <span className="text-[9px] font-bold text-zinc-400 bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200">
-                {propertyId}
+                {templateId.slice(0, 8)}...
               </span>
             )}
           </div>
@@ -183,7 +182,6 @@ function ProductCard({ img, name, subtitle, price, templateId, isPremium, proper
 /* ─────────────────────────────────────────────
    MAIN PAGE
 ───────────────────────────────────────────── */
-import { SupabaseTemplate } from "@/lib/supabaseTemplates";
 
 export default function HomePageClient({ templates = [] }: { templates?: any[] }) {
 
@@ -282,7 +280,7 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
             <Link href="/" className="px-3 py-2 text-sm font-medium text-[#2b2b2b] hover:text-[#ec4899] transition-colors rounded-lg hover:bg-pink-50">
               Home
             </Link>
-            {config.headerMenu
+            {(config.headerMenu || [])
               .filter(item => item.enabled && item.label && item.label.trim().length > 0)
               .sort((a, b) => a.order - b.order)
               .map(item => (
@@ -346,7 +344,7 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
                 <Link href="/" onClick={() => setMobileNavOpen(false)} className="block px-4 py-3 text-lg font-bold text-[#2b2b2b] border-b border-zinc-50 hover:bg-pink-50 hover:text-[#ec4899] transition-colors">
                   Home
                 </Link>
-                {config.headerMenu
+            {(config.headerMenu || [])
                   .filter(item => item.enabled && item.label && item.label.trim().length > 0)
                   .sort((a, b) => a.order - b.order)
                   .map(item => (
@@ -458,10 +456,10 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
               style={{ scrollbarWidth: "none", scrollBehavior: "smooth" }}>
               {EXPLORE_CATEGORIES.map((cat, i) => {
                 const catKey = cat.label.split("\n")[0].trim();
-                const propertyId = homepageConfig?.categoryTemplates?.[catKey];
+                const catTemplateId = homepageConfig?.categoryTemplates?.[catKey];
                 let bgImg = cat.img;
-                if (propertyId) {
-                  const matchedTpl = templates.find(t => t.propertyId?.toLowerCase() === propertyId.toLowerCase());
+                if (catTemplateId) {
+                  const matchedTpl = templates.find(t => t.id?.toLowerCase() === catTemplateId.toLowerCase());
                   if (matchedTpl) {
                     bgImg = matchedTpl.preview_url || matchedTpl.thumbnail || matchedTpl.img || cat.img;
                   }
@@ -519,14 +517,13 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
                 created_at: t.created_at || t.createdAt,
                 preview_url: t.preview_url || t.thumbnail,
                 isPremium: t.isPremium,
-                propertyId: t.propertyId,
               }));
               const validIds = homepageConfig?.popularTemplates?.filter(id => id && id.trim() !== "") || [];
               if (validIds.length > 0) {
                 const ids = validIds.map(id => id.trim().toLowerCase());
-                displayTemplates = displayTemplates.filter(t => t.propertyId && ids.includes(t.propertyId.toLowerCase()));
+                displayTemplates = displayTemplates.filter(t => t.id && ids.includes(t.id.toLowerCase()));
                 // Sort to match the exact order entered in the admin panel
-                displayTemplates.sort((a, b) => ids.indexOf(a.propertyId!.toLowerCase()) - ids.indexOf(b.propertyId!.toLowerCase()));
+                displayTemplates.sort((a, b) => ids.indexOf(a.id!.toLowerCase()) - ids.indexOf(b.id!.toLowerCase()));
               } else {
                 displayTemplates = displayTemplates.slice(0, 10);
               }
@@ -580,7 +577,7 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
                         <div className="p-3 flex flex-col gap-2 flex-grow">
                           <div className="flex items-center justify-between gap-1">
                             <span className="text-[9px] font-bold text-[#722F37]/70 uppercase tracking-widest">
-                              {item.category || "Wedding"}
+                              {typeof item.category === "string" ? item.category : item.category?.name ?? "Wedding"}
                             </span>
                             {item.isPremium ? (
                               <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-600 border border-amber-100">
@@ -595,10 +592,10 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
                           <h3 className="font-heading font-bold text-xs sm:text-sm text-[#2C2C2C] leading-tight line-clamp-1">
                             {item.name}
                           </h3>
-                          {item.propertyId && (
+                          {item.id && (
                             <div className="flex">
                               <span className="text-[9px] font-bold text-zinc-400 bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200">
-                                {item.propertyId}
+                                {item.id.slice(0, 8)}...
                               </span>
                             </div>
                           )}
@@ -658,8 +655,8 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
                 const validIds = homepageConfig?.trendingTemplates?.filter((id: any) => id && id.trim() !== "") || [];
                 if (validIds.length > 0) {
                   const ids = validIds.map((id: any) => id.trim().toLowerCase());
-                  sectionTpls = templates.filter(t => t.propertyId && ids.includes(t.propertyId.toLowerCase()));
-                  sectionTpls.sort((a, b) => ids.indexOf(a.propertyId!.toLowerCase()) - ids.indexOf(b.propertyId!.toLowerCase()));
+                  sectionTpls = templates.filter(t => t.id && ids.includes(t.id.toLowerCase()));
+                  sectionTpls.sort((a, b) => ids.indexOf(a.id!.toLowerCase()) - ids.indexOf(b.id!.toLowerCase()));
                 } else {
                   sectionTpls = templates.filter(t => (trendFilter === "All" || (t.category && t.category.toLowerCase().includes(trendFilter.toLowerCase()))) && t.preview_url);
                   sectionTpls = sectionTpls.slice(0, homepageConfig?.trendingSectionLimit || 8);
@@ -672,7 +669,6 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
                   price={tpl.isPremium ? "Premium" : "Free"}
                   templateId={tpl.id}
                   isPremium={tpl.isPremium}
-                  propertyId={tpl.propertyId}
                   canvasJson={(tpl as any).canvas_data}
                 />
               ))})()}
@@ -706,8 +702,8 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
               const validIds = homepageConfig?.tamilTemplates?.filter((id: any) => id && id.trim() !== "") || [];
               if (validIds.length > 0) {
                 const ids = validIds.map((id: any) => id.trim().toLowerCase());
-                sectionTpls = templates.filter(t => t.propertyId && ids.includes(t.propertyId.toLowerCase()));
-                sectionTpls.sort((a, b) => ids.indexOf(a.propertyId!.toLowerCase()) - ids.indexOf(b.propertyId!.toLowerCase()));
+                sectionTpls = templates.filter(t => t.id && ids.includes(t.id.toLowerCase()));
+                sectionTpls.sort((a, b) => ids.indexOf(a.id!.toLowerCase()) - ids.indexOf(b.id!.toLowerCase()));
               } else {
                 sectionTpls = templates.filter(t => ((t.category && t.category.toLowerCase().includes("tamil")) || (t.tags && t.tags.includes("tamil"))) && t.preview_url);
                 sectionTpls = sectionTpls.slice(0, homepageConfig?.tamilSectionLimit || 4);
@@ -763,8 +759,8 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
               const validIds = homepageConfig?.whatsappTemplates?.filter((id: any) => id && id.trim() !== "") || [];
               if (validIds.length > 0) {
                 const ids = validIds.map((id: any) => id.trim().toLowerCase());
-                sectionTpls = templates.filter(t => t.propertyId && ids.includes(t.propertyId.toLowerCase()));
-                sectionTpls.sort((a, b) => ids.indexOf(a.propertyId!.toLowerCase()) - ids.indexOf(b.propertyId!.toLowerCase()));
+                sectionTpls = templates.filter(t => t.id && ids.includes(t.id.toLowerCase()));
+                sectionTpls.sort((a, b) => ids.indexOf(a.id!.toLowerCase()) - ids.indexOf(b.id!.toLowerCase()));
               } else {
                 sectionTpls = templates.filter(t => (t.category && t.category.toLowerCase().includes("whatsapp")) || (t.tags && t.tags.includes("whatsapp")));
                 sectionTpls = sectionTpls.filter(t => waFilter === "All" || (t.category && t.category.toLowerCase().includes(waFilter.toLowerCase())));
@@ -813,8 +809,8 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
                 const validIds = homepageConfig?.weddingWebsiteTemplates?.filter((id: any) => id && id.trim() !== "") || [];
                 if (validIds.length > 0) {
                   const ids = validIds.map((id: any) => id.trim().toLowerCase());
-                  sectionTpls = templates.filter(t => t.propertyId && ids.includes(t.propertyId.toLowerCase()));
-                  sectionTpls.sort((a, b) => ids.indexOf(a.propertyId!.toLowerCase()) - ids.indexOf(b.propertyId!.toLowerCase()));
+                  sectionTpls = templates.filter(t => t.id && ids.includes(t.id.toLowerCase()));
+                  sectionTpls.sort((a, b) => ids.indexOf(a.id!.toLowerCase()) - ids.indexOf(b.id!.toLowerCase()));
                 } else {
                   sectionTpls = templates.filter(t => t.category && t.category.toLowerCase().includes("website"));
                   sectionTpls = sectionTpls.slice(0, homepageConfig?.weddingWebsiteSectionLimit || 4);
@@ -837,7 +833,6 @@ export default function HomePageClient({ templates = [] }: { templates?: any[] }
                     price={item.price || (item.isPremium ? "Premium" : "Free")}
                     templateId={item.id}
                     isPremium={item.isPremium}
-                    propertyId={item.propertyId}
                     canvasJson={item.canvas_data}
                   />
                 ));

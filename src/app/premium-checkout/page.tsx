@@ -4,11 +4,9 @@ import React, { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { getPublishedTemplates } from "@/lib/adminFirestore";
+import { getPublishedTemplates, hasUserPurchasedTemplate, getPaymentSettings, PaymentSettings } from "@/lib/api";
 import type { FirestoreTemplate } from "@/lib/adminTypes";
 import { CheckCircle2, Lock, ShieldCheck, ChevronRight, Download, Share2, Sparkles, AlertCircle, Crown, X } from "lucide-react";
-import { hasUserPurchasedTemplate } from "@/lib/firestore";
-import { getPaymentSettings, PaymentSettings } from "@/lib/paymentService";
 
 function CheckoutContent() {
   const router = useRouter();
@@ -42,9 +40,9 @@ function CheckoutContent() {
       if (!templateId) return;
       
       try {
-        const { getPublishedTemplates } = await import('@/lib/adminFirestore');
+        const { getPublishedTemplates } = await import('@/lib/api');
         const published = await getPublishedTemplates();
-        const dbTpl = published.find(t => t.id === templateId);
+        const dbTpl = published.find((t: Record<string, unknown>) => t.id === templateId);
         if (dbTpl) {
           setTemplate(dbTpl);
         } else {
@@ -239,7 +237,7 @@ function CheckoutContent() {
               </div>
 
               <div className="flex-1 py-2 text-center sm:text-left">
-                <div className="text-sm text-zinc-500 font-medium tracking-widest uppercase mb-1">{category}</div>
+                <div className="text-sm text-zinc-500 font-medium tracking-widest uppercase mb-1">{typeof category === "string" ? category : category?.name ?? ""}</div>
                 <h3 className="text-2xl font-bold text-[#4E3560] mb-6">{name}</h3>
                 
                 <div className="space-y-4">

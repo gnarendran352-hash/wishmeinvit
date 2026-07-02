@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: page.metaTitle || page.title,
     description: page.metaDescription,
-    keywords: page.keywords ? page.keywords.split(',').map(k => k.trim()) : [],
+    keywords: page.keywords ? page.keywords.split(',').map((k: string) => k.trim()) : [],
     alternates: {
       canonical: page.canonicalUrl || undefined,
     },
@@ -69,7 +69,7 @@ export default async function DynamicPageRoute({ params }: Props) {
 
   return (
     <div className="min-h-screen flex flex-col bg-zinc-50 font-sans">
-      <SiteHeader config={{ headerMenu: [], footerLinks: [], socialLinks: [] }} />
+      <SiteHeader config={{ headerMenu: [], footerLinks: [], socialLinks: [], contactInfo: { email: "", phone: "", address: "" } }} />
       <main className="flex-1">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: schemaJson }} />
         {page.blocks && page.blocks.length > 0 ? (
@@ -86,7 +86,7 @@ export default async function DynamicPageRoute({ params }: Props) {
           </article>
         )}
       </main>
-      <SiteFooter config={{ headerMenu: [], footerLinks: [], socialLinks: [] }} />
+      <SiteFooter config={{ headerMenu: [], footerLinks: [], socialLinks: [], contactInfo: { email: "", phone: "", address: "" } }} />
     </div>
   );
 }

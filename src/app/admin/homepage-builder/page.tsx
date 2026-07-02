@@ -1,11 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { getHomepageSettings, updateHomepageSettings, HomepageSettings } from "@/lib/cmsService";
+import { getHomepageSettings, updateHomepageSettings, HomepageSettings } from "@/lib/api";
 import { Globe, Save, Loader2, AlertCircle } from "lucide-react";
 import { AdminSidebar } from "../AdminDashboard";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase";
 
 export default function HomepageBuilderAdminPage() {
   const [settings, setSettings] = useState<Partial<HomepageSettings>>({
@@ -28,15 +26,27 @@ export default function HomepageBuilderAdminPage() {
   const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
-      if (user) {
-        setAuthed(true);
-      } else {
-        window.location.href = "/admin/login";
+    let cancelled = false;
+    async function check() {
+      try {
+        const res = await fetch("/api/auth/login", { method: "GET", headers: { "Content-Type": "application/json" } });
+        const data = await res.json().catch(() => ({ user: null }));
+        if (!cancelled) {
+          if (!res.ok || !data?.user) {
+            window.location.href = "/admin/login";
+            return;
+          }
+          setAuthed(true);
+          setAuthLoading(false);
+        }
+      } catch {
+        if (!cancelled) {
+          window.location.href = "/admin/login";
+        }
       }
-      setAuthLoading(false);
-    });
-    return () => unsub();
+    }
+    check();
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -89,7 +99,7 @@ export default function HomepageBuilderAdminPage() {
       categoryTemplates: {
         ...(prev.categoryTemplates || {}),
         [category]: value.trim()
-      }
+      } as Record<string, string>
     }));
   };
 

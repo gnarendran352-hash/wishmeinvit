@@ -1,11 +1,6 @@
 "use client";
 import React, { useEffect, useState, useCallback, useRef } from "react";
-import { onAuthStateChanged } from "firebase/auth";
 import * as fabric from "fabric";
-import {
-  collection, query, orderBy, onSnapshot,
-} from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
 import Link from "next/link";
 import {
   Loader2, Plus, Search, Trash2, EyeOff, FileImage,
@@ -14,16 +9,15 @@ import {
   Copy, Eye, ExternalLink, Code, Pencil,
 } from "lucide-react";
 
-import {
-  getAllTemplatesAdmin, setTemplateStatus, deleteTemplate,
+import { getAllTemplatesAdmin, setTemplateStatus, deleteTemplate,
   createTemplate, updateTemplate, updateTemplatePricing,
   importBuiltinTemplate,
-} from "@/lib/adminFirestore";
+} from "@/lib/api";
 
 import type { FirestoreTemplate, TemplateStatus } from "@/lib/adminTypes";
-import { uploadBase64ToSupabase } from "@/lib/supabaseStorage";
+import { uploadBase64ToSupabase } from "@/lib/storageClient";
 import { TEMPLATES } from "@/lib/templates";
-import { getAllCategories } from "@/lib/adminFirestore";
+import { getAllCategories } from "@/lib/api";
 import type { FirestoreCategory } from "@/lib/adminTypes";
 import { parsePptxToFabricJSON } from "@/lib/pptxParser";
 import type { PptxExtractResult } from "@/lib/pptxParser";
@@ -377,8 +371,8 @@ function AddTemplateModal({
   };
 
   /* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-     enforceFirestoreLimit
-     Firestore max document = 1,048,576 bytes.
+     enforceStorageLimit
+     Database storage limit ~1MB per document.
      canvasJSON + thumbnail + metadata must all fit.
      Target: canvasJSON < 900KB.
 
@@ -414,7 +408,7 @@ function AddTemplateModal({
       img.src = src;
     });
 
-  const enforceFirestoreLimit = async (
+  const enforceStorageLimit = async (
     canvasJSONStr: string,
     onProgress: (msg: string) => void
   ): Promise<string> => {
@@ -447,7 +441,7 @@ function AddTemplateModal({
     result = await compress(150, 0.35, "compressing images (pass 3)");
     if (result.length <= MAX_CANVAS_BYTES) return result;
 
-    // Tier 4: Upload large assets to Supabase to bypass Firestore limits entirely
+    // Tier 4: Upload large assets to Supabase to bypass storage limits entirely
     onProgress("Offloading large assets to Supabase...");
     try {
       let parsed = JSON.parse(result);
@@ -534,14 +528,14 @@ function AddTemplateModal({
 
         setProgress("Building canvas...");
         let canvasJSONStr = await buildCanvasJSON(canvasImg, CW, CH, isOverlay);
-        canvasJSONStr = await enforceFirestoreLimit(canvasJSONStr, setProgress);
+        canvasJSONStr = await enforceStorageLimit(canvasJSONStr, setProgress);
         if (!canvasJSONStr) { setError("Template image is too large even after compression. Please use a smaller file (<500KB)."); setSaving(false); return; }
-        setProgress("Saving to Firestore...");
+        setProgress("Saving template...");
         const tplData = { name: name.trim(), category, canvasJSON: canvasJSONStr, thumbnailBase64: thumb,
           canvasWidth: CW, canvasHeight: CH, status, isPremium, price: parseFloat(price) || 0, currency,
           tags: tags.split(",").map(t => t.trim()).filter(Boolean) };
-        const { id, propertyId } = await createTemplate(tplData, uid);
-        onSaved({ id, propertyId, ...tplData, usageCount: 0, viewCount: 0, createdAt: null, updatedAt: null });
+        const tpl = await createTemplate(tplData);
+        onSaved({ ...tpl, usageCount: 0, viewCount: 0, createdAt: null, updatedAt: null });
       } else if (tab === "upload") {
         if (!jsonData) { setError("Please upload a template file first."); setSaving(false); return; }
         setProgress("Compressing thumbnail...");
@@ -551,7 +545,7 @@ function AddTemplateModal({
         const cW = (jsonData.width as number) || CW;
         const cH = (jsonData.height as number) || CH;
         let canvasJSONStr = JSON.stringify(jsonData);
-        canvasJSONStr = await enforceFirestoreLimit(canvasJSONStr, setProgress);
+        canvasJSONStr = await enforceStorageLimit(canvasJSONStr, setProgress);
         if (!canvasJSONStr) {
           setError(`Canvas data is too large even after compression. Remove large embedded images and try again.`);
           setSaving(false); return;
@@ -586,12 +580,12 @@ function AddTemplateModal({
 
         if (!finalThumb) { setError("Failed to generate thumbnail."); setSaving(false); return; }
 
-        setProgress("Saving to Firestore...");
+        setProgress("Saving template...");
         const tplData = { name: name.trim(), category, canvasJSON: canvasJSONStr, thumbnailBase64: finalThumb,
           canvasWidth: cW, canvasHeight: cH, status, isPremium, price: parseFloat(price) || 0, currency,
           tags: tags.split(",").map(t => t.trim()).filter(Boolean) };
-        const { id, propertyId } = await createTemplate(tplData, uid);
-        onSaved({ id, propertyId, ...tplData, usageCount: 0, viewCount: 0, createdAt: null, updatedAt: null });
+        const tpl = await createTemplate(tplData);
+        onSaved({ ...tpl, usageCount: 0, viewCount: 0, createdAt: null, updatedAt: null });
       }
 
     } catch (e) {
@@ -738,7 +732,7 @@ function AddTemplateModal({
                     )}
                     {jsonProcessed.imagesCompressed > 0 && (
                       <p className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl px-2.5 py-2">
-                        âœ… {jsonProcessed.imagesCompressed} image(s) compressed to fit Firestore 1MB limit
+                        âœ… {jsonProcessed.imagesCompressed} image(s) compressed to fit database storage limit
                       </p>
                     )}
                     {jsonProcessed.warnings.map((w, i) => (
@@ -1011,7 +1005,7 @@ function PricingModal({
   const handleSave = async () => {
     setSaving(true);
     try {
-      await updateTemplatePricing(template.id!, isPremium, showBranding, parseFloat(price) || 0, currency, uid);
+      await updateTemplatePricing(template.id!, { isPremium, showBranding, price: parseFloat(price) || 0, currency });
       onSaved({ isPremium, showBranding, price: parseFloat(price) || 0, currency });
     } finally { setSaving(false); }
   };
@@ -1109,7 +1103,7 @@ function PricingModal({
           }
         }
 
-        // Use the original slug as Firestore doc ID
+        // Use the original slug as template doc ID
         await importBuiltinTemplate(tpl.id, {
           name:            tpl.name,
           category:        tpl.category,
@@ -1142,11 +1136,26 @@ export default function TemplatesAdmin({ tabBar }: { tabBar?: React.ReactNode })
   const [previewTpl,  setPreviewTpl]  = useState<FirestoreTemplate | null>(null);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, user => {
-      if (!user) { window.location.href = "/admin/login"; return; }
-      setUid(user.uid); setAuthed(true); setAuthLoading(false);
-    });
-    return unsub;
+    let cancelled = false;
+    async function check() {
+      try {
+        const res = await fetch("/api/auth/login", { method: "GET", headers: { "Content-Type": "application/json" } });
+        const data = await res.json().catch(() => ({ user: null }));
+        if (!cancelled) {
+          if (!res.ok || !data?.user) {
+            window.location.href = "/admin/login";
+            return;
+          }
+          setUid(data.user.uid); setAuthed(true); setAuthLoading(false);
+        }
+      } catch {
+        if (!cancelled) {
+          window.location.href = "/admin/login";
+        }
+      }
+    }
+    check();
+    return () => { cancelled = true; };
   }, []);
 
   const load = useCallback(async () => {
@@ -1155,47 +1164,27 @@ export default function TemplatesAdmin({ tabBar }: { tabBar?: React.ReactNode })
       const [tpls, cats] = await Promise.all([getAllTemplatesAdmin(), getAllCategories()]);
       setTemplates(tpls);
       setCategories(cats);
-    } catch { setError("Failed to load templates from Firestore."); }
+    } catch { setError("Failed to load templates."); }
     finally { setLoading(false); }
   }, []);
 
   // â”€â”€ Initial load (categories + full template list for non-realtime data) â”€â”€
   useEffect(() => { if (authed) load(); }, [authed, load]);
 
-  // â”€â”€ Firestore onSnapshot: real-time template sync across all admin sessions â”€â”€
+  // Visibility listener
   useEffect(() => {
     if (!authed) return;
-
-    const q = query(collection(db, "templates"), orderBy("createdAt", "desc"));
-    const unsub = onSnapshot(q, (snapshot) => {
-      const tpls = snapshot.docs.map(d => ({
-        id: d.id,
-        // Normalise missing status â†’ "draft" so filter counts always add up
-        status: "draft" as TemplateStatus,
-        ...d.data(),
-      })) as FirestoreTemplate[];
-      setTemplates(tpls);
-    }, () => {
-      // onSnapshot error â€” fall back to manual load
-      load();
-    });
-
-    // Tab visibility: re-sync on tab focus as a safety net
     const onVisibility = () => {
-      if (document.visibilityState === "visible") load();
+      if (document.visibilityState === 'visible') load();
     };
-    document.addEventListener("visibilitychange", onVisibility);
-
-    return () => {
-      unsub();
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [authed, load]);
 
   const changeStatus = async (id: string, status: TemplateStatus, name?: string) => {
     setActionId(id);
     try {
-      await setTemplateStatus(id, status, uid, name);
+      await setTemplateStatus(id, status);
       setTemplates(p => p.map(t => t.id === id ? { ...t, status } : t));
     } catch { setError("Status update failed."); }
     finally { setActionId(null); }
@@ -1205,7 +1194,7 @@ export default function TemplatesAdmin({ tabBar }: { tabBar?: React.ReactNode })
     if (!tpl.id) { setError("Cannot delete: missing template ID."); return; }
     setActionId(tpl.id);
     try {
-      await deleteTemplate(tpl.id, uid, tpl.name);
+      await deleteTemplate(tpl.id);
       setTemplates(p => p.filter(t => t.id !== tpl.id));
       setDeleteConfirm(null);
     } catch (e) {
@@ -1228,7 +1217,7 @@ export default function TemplatesAdmin({ tabBar }: { tabBar?: React.ReactNode })
         price:           tpl.price,
         currency:        tpl.currency,
         tags:            tpl.tags || [],
-      }, uid);
+      });
       await load();
     } catch { setError("Duplicate failed."); }
     finally { setActionId(null); }
@@ -1263,8 +1252,8 @@ export default function TemplatesAdmin({ tabBar }: { tabBar?: React.ReactNode })
              console.error("Auto-thumbnail failed for builtin", e);
           }
         }
-        // Use the original slug as Firestore doc ID ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â preserves /editor/{slug} links
-        await importBuiltinTemplate(tpl.id, {
+        // Use the original slug as template doc ID preserves /editor/{slug} links
+        await importBuiltinTemplate({
           name:            tpl.name,
           category:        tpl.category,
           canvasJSON:      JSON.stringify(tpl.canvasJSON),
@@ -1287,7 +1276,7 @@ export default function TemplatesAdmin({ tabBar }: { tabBar?: React.ReactNode })
 
 
   const filtered = templates.filter(t =>
-    t.name.toLowerCase().includes(search.toLowerCase()) &&
+    ((t.title || t.name || "")).toLowerCase().includes(search.toLowerCase()) &&
     (filter === "all" || t.status === filter)
   );
 
@@ -1316,7 +1305,7 @@ export default function TemplatesAdmin({ tabBar }: { tabBar?: React.ReactNode })
             </div>
             <h3 className="text-lg font-extrabold text-[#1a0a0c] mb-2">Delete Template?</h3>
             <p className="text-zinc-500 text-sm mb-1 font-medium">&ldquo;{deleteConfirm.name}&rdquo;</p>
-            <p className="text-zinc-400 text-xs mb-7">This will permanently remove it from Firestore and the public site. Analytics data is preserved.</p>
+            <p className="text-zinc-400 text-xs mb-7">This will permanently remove it from the database and the public site. Analytics data is preserved.</p>
             <div className="flex gap-3">
               <button onClick={() => setDeleteConfirm(null)}
                 className="flex-1 py-3 border border-zinc-200 rounded-xl text-sm font-bold text-zinc-600 hover:bg-zinc-50">
@@ -1475,8 +1464,8 @@ export default function TemplatesAdmin({ tabBar }: { tabBar?: React.ReactNode })
                 <div key={tpl.id} className="bg-white rounded-2xl border border-zinc-100 shadow-sm p-4">
                   <div className="flex items-center gap-3 mb-3">
                     <button onClick={() => setPreviewTpl(tpl)} className="flex-shrink-0">
-                      {tpl.thumbnailBase64 ? (
-                        <img src={tpl.thumbnailBase64} alt={tpl.name}
+                      {(tpl.thumbnailBase64 || tpl.thumbnailUrl) ? (
+                        <img src={tpl.thumbnailBase64 || tpl.thumbnailUrl} alt={tpl.name}
                           className="w-12 h-[72px] object-cover rounded-xl border border-zinc-200 shadow-sm" />
                       ) : (
                         <div className="w-12 h-[72px] bg-gradient-to-b from-zinc-100 to-zinc-50 rounded-xl flex items-center justify-center border border-zinc-200">
@@ -1554,8 +1543,8 @@ export default function TemplatesAdmin({ tabBar }: { tabBar?: React.ReactNode })
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3.5">
                         <button onClick={() => setPreviewTpl(tpl)} className="flex-shrink-0 relative">
-                          {tpl.thumbnailBase64 ? (
-                            <img src={tpl.thumbnailBase64} alt={tpl.name}
+                          {(tpl.thumbnailBase64 || tpl.thumbnailUrl) ? (
+                            <img src={tpl.thumbnailBase64 || tpl.thumbnailUrl} alt={tpl.name}
                               className="w-12 h-[85px] object-cover rounded-xl border border-zinc-200 group-hover:border-[#722F37]/30 transition-all shadow-sm" />
                           ) : (
                             <div className="w-12 h-[85px] bg-gradient-to-b from-zinc-100 to-zinc-50 rounded-xl flex items-center justify-center border border-zinc-200 group-hover:border-[#722F37]/30 transition-all">
@@ -1568,12 +1557,12 @@ export default function TemplatesAdmin({ tabBar }: { tabBar?: React.ReactNode })
                         </button>
                         <div className="min-w-0">
                           <p className="font-bold text-[#1a0a0c] text-sm leading-tight truncate max-w-[200px]">{tpl.name}</p>
-                          <p className="text-xs text-zinc-400 capitalize mt-0.5">{tpl.category}</p>
+                          <p className="text-xs text-zinc-400 capitalize mt-0.5">{typeof tpl.category === "string" ? tpl.category : (tpl.category as any)?.name ?? ""}</p>
                           {/* Badges row */}
                           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                            {(tpl as any).propertyId && (
+                            {tpl.id && (
                               <span className="px-1.5 py-0.5 bg-zinc-100 text-zinc-600 border border-zinc-200 rounded text-[10px] font-bold font-mono leading-none">
-                                {(tpl as any).propertyId}
+                                {tpl.id.slice(0, 8)}...
                               </span>
                             )}
                             {tpl.isPremium && (
@@ -1684,8 +1673,8 @@ export default function TemplatesAdmin({ tabBar }: { tabBar?: React.ReactNode })
 
             {/* Left ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â visual preview */}
             <div className="w-full md:w-64 bg-zinc-900 flex-shrink-0 flex items-center justify-center p-6 min-h-[300px]">
-              {previewTpl.thumbnailBase64 ? (
-                <img src={previewTpl.thumbnailBase64} alt={previewTpl.name}
+              {(previewTpl.thumbnailBase64 || previewTpl.thumbnailUrl) ? (
+                <img src={previewTpl.thumbnailBase64 || previewTpl.thumbnailUrl} alt={previewTpl.name}
                   className="w-full max-h-[500px] object-contain rounded-2xl shadow-2xl border border-white/10" />
               ) : (
                 <div className="w-full aspect-[9/16] bg-gradient-to-b from-[#722F37]/20 to-[#D4AF37]/10 rounded-2xl border border-white/10 flex flex-col items-center justify-center gap-3">
@@ -1711,7 +1700,7 @@ export default function TemplatesAdmin({ tabBar }: { tabBar?: React.ReactNode })
                     )}
                   </div>
                   <h2 className="font-heading text-2xl font-bold text-[#1a0a0c]">{previewTpl.name}</h2>
-                  <p className="text-sm text-zinc-400 capitalize mt-1">{previewTpl.category} template</p>
+                  <p className="text-sm text-zinc-400 capitalize mt-1">{typeof previewTpl.category === "string" ? previewTpl.category : (previewTpl.category as any)?.name ?? ""} template</p>
                 </div>
                 <button onClick={() => setPreviewTpl(null)}
                   className="p-2 hover:bg-zinc-100 rounded-full transition-colors flex-shrink-0">
@@ -1748,7 +1737,7 @@ export default function TemplatesAdmin({ tabBar }: { tabBar?: React.ReactNode })
 
               {/* ID */}
               <div className="mb-6 p-3 bg-zinc-50 rounded-xl">
-                <p className="text-[10px] text-zinc-400 uppercase font-bold tracking-wider mb-1">Firestore ID</p>
+                <p className="text-[10px] text-zinc-400 uppercase font-bold tracking-wider mb-1">Template ID</p>
                 <p className="font-mono text-xs text-zinc-500 break-all">{previewTpl.id}</p>
               </div>
 

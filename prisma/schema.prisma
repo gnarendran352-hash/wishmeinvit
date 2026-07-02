@@ -1,0 +1,502 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "library"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(uuid())
+  firebaseUid   String         @unique
+  email         String         @unique
+  displayName   String?
+  phone         String?
+  photoUrl      String?
+  role          String         @default("USER")
+  status        String         @default("ACTIVE")
+  emailVerified Boolean        @default(false)
+  lastLogin     DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  deletedAt     DateTime?
+  invitations   Invitation[]
+  notifications Notification[]
+  orders        Order[]
+  purchases     Purchase[]
+
+  @@index([email])
+  @@index([firebaseUid])
+  @@map("users")
+}
+
+model Admin {
+  id          String    @id @default(uuid())
+  firebaseUid String    @unique
+  email       String    @unique
+  roleId      String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  role        Role      @relation(fields: [roleId], references: [id])
+
+  @@index([firebaseUid])
+  @@index([roleId], map: "admins_roleId_fkey")
+  @@map("admins")
+}
+
+model Role {
+  id          String       @id @default(uuid())
+  name        RoleType     @unique
+  description String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  admins      Admin[]
+  permissions Permission[] @relation("RolePermissions")
+
+  @@map("roles")
+}
+
+model Permission {
+  id        String   @id @default(uuid())
+  action    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  roles     Role[]   @relation("RolePermissions")
+
+  @@map("permissions")
+}
+
+model TemplateCategory {
+  id          String     @id @default(uuid())
+  name        String     @unique
+  slug        String     @unique
+  description String?    @db.Text
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  templates   Template[]
+
+  @@index([slug])
+  @@map("template_categories")
+}
+
+model Template {
+  id             String            @id @default(uuid())
+  title          String
+  slug           String            @unique
+  description    String?           @db.Text
+  categoryId     String
+  isPremium      Boolean           @default(false)
+  price          Decimal           @default(0.00) @db.Decimal(10, 2)
+  thumbnailUrl   String?
+  previewUrl     String?
+  canvasJson     String?           @db.LongText
+  templateJson   String?           @db.LongText
+  storagePath    String?           @db.VarChar(512)
+  status         PublishStatus     @default(DRAFT)
+  downloads      Int               @default(0)
+  views          Int               @default(0)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  deletedAt      DateTime?
+  seoMetadataId  String?           @unique
+  TemplateToTags TemplateToTags[]
+  invitations    Invitation[]
+  orders         Order[]
+  purchases      Purchase[]
+  elements       TemplateElement[]
+  category       TemplateCategory  @relation(fields: [categoryId], references: [id])
+  seoMetadata    SeoMetadata?      @relation(fields: [seoMetadataId], references: [id])
+
+  @@index([slug])
+  @@index([categoryId])
+  @@map("templates")
+}
+
+model TemplateElement {
+  id         String   @id @default(uuid())
+  templateId String
+  type       String
+  data       String   @db.LongText
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  template   Template @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([templateId])
+  @@map("template_elements")
+}
+
+model TemplateTag {
+  id             String           @id @default(uuid())
+  name           String           @unique
+  slug           String           @unique
+  createdAt      DateTime         @default(now())
+  TemplateToTags TemplateToTags[]
+
+  @@index([slug])
+  @@map("template_tags")
+}
+
+model Invitation {
+  id             String        @id @default(uuid())
+  userId         String
+  templateId     String
+  slug           String?       @unique
+  brideName      String?
+  groomName      String?
+  eventDate      DateTime?
+  venue          String?
+  bgMusicUrl     String?
+  customDataJson String?       @db.LongText
+  status         PublishStatus @default(DRAFT)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  deletedAt      DateTime?
+  template       Template      @relation(fields: [templateId], references: [id])
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rsvps          Rsvp[]
+
+  @@index([userId])
+  @@index([templateId])
+  @@index([slug])
+  @@map("invitations")
+}
+
+model Rsvp {
+  id           String     @id @default(uuid())
+  invitationId String
+  name         String
+  email        String?
+  attending    Boolean    @default(true)
+  guests       Int        @default(1)
+  message      String?    @db.Text
+  createdAt    DateTime   @default(now())
+  invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+
+  @@index([invitationId])
+  @@map("rsvp")
+}
+
+model Order {
+  id              String        @id @default(uuid())
+  orderNumber     String        @unique
+  userId          String
+  templateId      String
+  amount          Decimal       @db.Decimal(10, 2)
+  currency        Currency      @default(INR)
+  paymentStatus   PaymentStatus @default(PENDING)
+  cashfreeOrderId String?       @unique
+  transactionId   String?       @unique
+  completedAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  template        Template      @relation(fields: [templateId], references: [id])
+  user            User          @relation(fields: [userId], references: [id])
+  purchases       Purchase[]
+  transactions    Transaction[]
+
+  @@index([userId])
+  @@index([templateId])
+  @@index([paymentStatus])
+  @@index([orderNumber])
+  @@map("orders")
+}
+
+model Purchase {
+  id            String   @id @default(uuid())
+  userId        String
+  orderId       String
+  templateId    String
+  downloadCount Int      @default(0)
+  purchasedAt   DateTime @default(now())
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  template      Template @relation(fields: [templateId], references: [id])
+  user          User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([orderId])
+  @@index([templateId])
+  @@map("purchases")
+}
+
+model Transaction {
+  id              String        @id @default(uuid())
+  orderId         String
+  cashfreeRefId   String?       @unique
+  amount          Decimal       @db.Decimal(10, 2)
+  status          PaymentStatus
+  gatewayResponse String?       @db.LongText
+  createdAt       DateTime      @default(now())
+  logs            PaymentLog[]
+  order           Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("transactions")
+}
+
+model PaymentLog {
+  id            String      @id @default(uuid())
+  transactionId String
+  webhookData   String      @db.LongText
+  status        String
+  createdAt     DateTime    @default(now())
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([transactionId])
+  @@map("payment_logs")
+}
+
+model Page {
+  id            String        @id @default(uuid())
+  title         String
+  slug          String        @unique
+  content       String        @db.LongText
+  status        PublishStatus @default(DRAFT)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  deletedAt     DateTime?
+  seoMetadataId String?       @unique
+  seoMetadata   SeoMetadata?  @relation(fields: [seoMetadataId], references: [id])
+  menuItems     MenuItem[]
+
+  @@index([slug])
+  @@map("pages")
+}
+
+model BlogCategory {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  blogs       Blog[]
+
+  @@index([slug])
+  @@map("blog_categories")
+}
+
+model Blog {
+  id            String        @id @default(uuid())
+  title         String
+  slug          String        @unique
+  excerpt       String?       @db.Text
+  content       String        @db.LongText
+  featuredImage String?
+  author        String?
+  categoryId    String
+  status        PublishStatus @default(DRAFT)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  deletedAt     DateTime?
+  seoMetadataId String?       @unique
+  category      BlogCategory  @relation(fields: [categoryId], references: [id])
+  seoMetadata   SeoMetadata?  @relation(fields: [seoMetadataId], references: [id])
+
+  @@index([slug])
+  @@index([categoryId])
+  @@map("blogs")
+}
+
+model SeoMetadata {
+  id              String    @id @default(uuid())
+  metaTitle       String?
+  metaDescription String?   @db.Text
+  keywords        String?   @db.Text
+  schemaJson      String?   @db.LongText
+  canonicalUrl    String?
+  robots          String?   @default("index, follow")
+  ogImage         String?
+  twitterCard     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  blog            Blog?
+  page            Page?
+  template        Template?
+
+  @@map("seo_metadata")
+}
+
+model MediaLibrary {
+  id          String    @id @default(uuid())
+  fileName    String
+  storagePath String    @unique
+  mimeType    String
+  sizeBytes   Int
+  type        MediaType
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("media_library")
+}
+
+model SystemSetting {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       String   @db.LongText
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_settings")
+}
+
+model FeatureToggle {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  isEnabled   Boolean  @default(false)
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("feature_toggles")
+}
+
+model HomepageSection {
+  id         String   @id @default(uuid())
+  identifier String   @unique
+  order      Int      @default(0)
+  title      String?
+  content    String?  @db.LongText
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([isActive])
+  @@map("homepage_sections")
+}
+
+model MenuLocation {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  slug      String    @unique
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  items     MenuItem[]
+
+  @@index([slug])
+  @@map("menu_locations")
+}
+
+model MenuItem {
+  id          String     @id @default(uuid())
+  locationId  String
+  pageId      String?
+  parentId    String?
+  title       String
+  url         String
+  icon        String?
+  target      String?    @default("_self")
+  sortOrder   Int        @default(0)
+  visible     Boolean    @default(true)
+  enabled     Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  location    MenuLocation @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  parent      MenuItem?   @relation("MenuHierarchy", fields: [parentId], references: [id])
+  children    MenuItem[]  @relation("MenuHierarchy")
+  page        Page?       @relation(fields: [pageId], references: [id], onDelete: SetNull)
+
+  @@index([locationId])
+  @@index([parentId])
+  @@index([pageId])
+  @@unique([locationId, url])
+  @@map("menu_items")
+}
+
+model SocialLink {
+  id        String   @id @default(uuid())
+  platform  String   @unique
+  icon      String?
+  url       String
+  sortOrder Int      @default(0)
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([sortOrder])
+  @@map("social_links")
+}
+
+model Contact {
+  id        String   @id @default(uuid())
+  name      String
+  email     String
+  subject   String?
+  message   String   @db.Text
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("contacts")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String   @db.Text
+  isRead    Boolean  @default(false)
+  type      String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("notifications")
+}
+
+model AnalyticsEvent {
+  id        String   @id @default(uuid())
+  eventName String
+  userId    String?
+  eventData String?  @db.LongText
+  createdAt DateTime @default(now())
+
+  @@index([eventName])
+  @@index([userId])
+  @@map("analytics_events")
+}
+
+model TemplateToTags {
+  A             String
+  B             String
+  templates     Template    @relation(fields: [A], references: [id], onDelete: Cascade)
+  template_tags TemplateTag @relation(fields: [B], references: [id], onDelete: Cascade)
+
+  @@unique([A, B], map: "_TemplateToTags_AB_unique")
+  @@index([B], map: "_TemplateToTags_B_index")
+  @@map("_TemplateToTags")
+}
+
+enum RoleType {
+  SUPER_ADMIN
+  EDITOR
+  MODERATOR
+}
+
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum Currency {
+  INR
+  USD
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  AUDIO
+  DOCUMENT
+}

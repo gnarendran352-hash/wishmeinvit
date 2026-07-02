@@ -12,10 +12,10 @@ import sharp from "sharp";
 
 
 const firebaseConfig = {
-  projectId:         "wedding-i",
+  projectId:         "wish-me-invites",
   appId:             "1:142252643071:web:df0f03ad6dc86440f6b2ca",
   apiKey:            "AIzaSyDXi18niJ3Y22K4d5meTHfNGiw7eKVULMs",
-  authDomain:        "wedding-i.firebaseapp.com",
+  authDomain:        "wish-me-invites.firebaseapp.com",
   messagingSenderId: "142252643071",
 };
 
@@ -148,8 +148,8 @@ async function main() {
   });
 
   console.log(`\n✅  Done! Template ID: ${ref.id}`);
-  console.log(`🔗  Editor:    https://wedding-i.web.app/editor/${ref.id}`);
-  console.log(`🔗  Templates: https://wedding-i.web.app/templates`);
+    console.log(`🔗  Editor:    https://wish-me-invites.web.app/editor/${ref.id}`);
+    console.log(`🔗  Templates: https://wish-me-invites.web.app/templates`);
   process.exit(0);
 }
 

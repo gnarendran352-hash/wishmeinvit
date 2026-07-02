@@ -57,15 +57,15 @@ export default async function BlogPostPage({ params }: Props) {
 
   return (
     <div className="min-h-screen flex flex-col bg-zinc-50 font-sans">
-      <SiteHeader config={{ headerMenu: [], footerLinks: [], socialLinks: [] }} />
+      <SiteHeader config={{ headerMenu: [], footerLinks: [], socialLinks: [], contactInfo: { email: "", phone: "", address: "" } }} />
       <main className="flex-1 py-12">
         {/* Inject SEO Schema */}
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: schemaJson }} />
+        <script type="application-ld+json" dangerouslySetInnerHTML={{ __html: schemaJson }} />
         
         <article className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <header className="mb-10 text-center">
             {blog.category && (
-              <span className="text-indigo-600 font-bold uppercase tracking-wider text-sm mb-4 inline-block">{blog.category}</span>
+              <span className="text-indigo-600 font-bold uppercase tracking-wider text-sm mb-4 inline-block">{typeof blog.category === "string" ? blog.category : (blog.category as any)?.name ?? ""}</span>
             )}
             <h1 className="text-4xl sm:text-5xl font-black text-zinc-900 mb-6 leading-tight">{blog.title}</h1>
             <div className="flex items-center justify-center gap-4 text-zinc-500 font-medium text-sm">
@@ -92,7 +92,7 @@ export default async function BlogPostPage({ params }: Props) {
 
           {blog.tags && blog.tags.length > 0 && (
             <div className="max-w-3xl mx-auto mt-8 flex flex-wrap gap-2">
-              {blog.tags.map((tag, i) => (
+              {blog.tags.map((tag: string, i: number) => (
                 <span key={i} className="px-4 py-2 bg-indigo-50 text-indigo-700 font-bold text-sm rounded-full">
                   #{tag}
                 </span>
@@ -101,7 +101,7 @@ export default async function BlogPostPage({ params }: Props) {
           )}
         </article>
       </main>
-      <SiteFooter config={{ headerMenu: [], footerLinks: [], socialLinks: [] }} />
+      <SiteFooter config={{ headerMenu: [], footerLinks: [], socialLinks: [], contactInfo: { email: "", phone: "", address: "" } }} />
     </div>
   );
 }

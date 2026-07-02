@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/firebase';
-import { collection, getDocs, limit, query } from 'firebase/firestore';
-import { supabase } from '@/lib/supabase';
+import { prisma } from '@/lib/prisma';
+import fs from 'fs';
+import path from 'path';
 
 export async function GET() {
   // A list of environment variables we expect to exist in production
@@ -22,6 +22,7 @@ export async function GET() {
     'NEXT_PUBLIC_SITE_URL',
     'NEXT_PUBLIC_SUPABASE_URL',
     'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+    'DATABASE_URL',
   ];
 
   const results: Record<string, { present: boolean, maskedValue: string }> = {};
@@ -43,45 +44,43 @@ export async function GET() {
     }
   });
 
-  // Test Firebase Firestore Connection
-  let firestoreStatus = "Not Tested";
-  let firestoreError = null;
+  // Test Prisma (MySQL) Connection
+  let dbStatus = "Not Tested";
+  let dbError = null;
   try {
-    const q = query(collection(db, 'settings'), limit(1));
-    await getDocs(q);
-    firestoreStatus = "Connected successfully";
+    await prisma.$queryRaw`SELECT 1`;
+    dbStatus = "Connected successfully";
   } catch (err: any) {
-    firestoreStatus = "Connection Failed";
-    firestoreError = err.message || err.toString();
+    dbStatus = "Connection Failed";
+    dbError = err.message || err.toString();
   }
 
-  // Test Supabase Connection
-  let supabaseStatus = "Not Tested";
-  let supabaseError = null;
+  // Test Local Storage
+  let storageStatus = "Not Tested";
+  let storageError = null;
   try {
-    if (supabase) {
-      const { error } = await supabase.from('templates').select('id').limit(1);
-      if (error) throw error;
-      supabaseStatus = "Connected successfully";
+    const uploadsDir = path.join(process.cwd(), "public", "uploads");
+    if (fs.existsSync(uploadsDir) && fs.statSync(uploadsDir).isDirectory()) {
+      storageStatus = "Connected (local filesystem)";
     } else {
-      throw new Error("Supabase client not initialized.");
+      storageStatus = "Directory missing";
     }
   } catch (err: any) {
-    supabaseStatus = "Connection Failed";
-    supabaseError = err.message || err.toString();
+    storageStatus = "Check Failed";
+    storageError = err.message || err.toString();
   }
 
   const diagnostics = {
     timestamp: new Date().toISOString(),
     nodeVersion: process.version,
     envVarsMissing: missingCount,
-    firestore: {
-      status: firestoreStatus,
-      error: firestoreError
+    database: {
+      status: dbStatus,
+      error: dbError
     },
-    supabase: {
-      status: supabaseStatus,
-      error: supabaseError
+    storage: {
+      status: storageStatus,
+      error: storageError
     },
     env: results,
   };

@@ -3,7 +3,18 @@ import { CmsBlock } from '@/lib/cmsService';
 import Link from 'next/link';
 import DynamicTrending from './DynamicTrending';
 import DynamicCategories from './DynamicCategories';
-import { SupabaseTemplate } from '@/lib/supabaseTemplates';
+
+interface WebsiteTemplate {
+  id: string;
+  name: string;
+  category: string;
+  tags?: string[];
+  isPremium?: boolean;
+  price?: number;
+  currency?: string;
+  preview_url?: string;
+  previewUrl?: string;
+}
 
 // Basic CMS Blocks
 const HeroBlock = ({ block }: { block: CmsBlock }) => (
@@ -60,7 +71,7 @@ const FaqBlock = ({ block }: { block: CmsBlock }) => (
   </div>
 );
 
-export default function BlockRenderer({ blocks, templates = [] }: { blocks: CmsBlock[], templates?: SupabaseTemplate[] }) {
+export default function BlockRenderer({ blocks, templates = [] }: { blocks: CmsBlock[], templates?: WebsiteTemplate[] }) {
   if (!blocks || blocks.length === 0) return null;
 
   // Sort blocks by order

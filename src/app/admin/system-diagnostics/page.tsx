@@ -2,8 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { AdminSidebar } from "../AdminDashboard";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase";
 import { ShieldAlert, Server, Database, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 
 export default function SystemDiagnosticsPage() {
@@ -12,15 +10,27 @@ export default function SystemDiagnosticsPage() {
   const [diagnostics, setDiagnostics] = useState<any>(null);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
-      if (user) {
-        setAuthed(true);
-        fetchDiagnostics();
-      } else {
-        window.location.href = "/admin/login";
+    let cancelled = false;
+    async function check() {
+      try {
+        const res = await fetch("/api/auth/login", { method: "GET", headers: { "Content-Type": "application/json" } });
+        const data = await res.json().catch(() => ({ user: null }));
+        if (!cancelled) {
+          if (!res.ok || !data?.user) {
+            window.location.href = "/admin/login";
+            return;
+          }
+          setAuthed(true);
+          fetchDiagnostics();
+        }
+      } catch {
+        if (!cancelled) {
+          window.location.href = "/admin/login";
+        }
       }
-    });
-    return unsub;
+    }
+    check();
+    return () => { cancelled = true; };
   }, []);
 
   const fetchDiagnostics = async () => {
@@ -91,25 +101,25 @@ export default function SystemDiagnosticsPage() {
                   <Database className="w-5 h-5 text-zinc-400" /> Database Connections
                 </h2>
                 <div className="space-y-3">
-                  <div className={`p-4 rounded-xl border ${diagnostics.firestore.status === 'Connected successfully' ? 'bg-emerald-50 border-emerald-100' : 'bg-red-50 border-red-100'}`}>
+                  <div className={`p-4 rounded-xl border ${diagnostics.database?.status === 'Connected successfully' ? 'bg-emerald-50 border-emerald-100' : 'bg-red-50 border-red-100'}`}>
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="font-bold">Firestore / Firebase Auth</p>
-                        <p className="text-sm mt-0.5 opacity-80">{diagnostics.firestore.status}</p>
-                        {diagnostics.firestore.error && <p className="text-xs text-red-600 font-mono mt-2">{diagnostics.firestore.error}</p>}
+                        <p className="font-bold">MySQL / Prisma Database</p>
+                        <p className="text-sm mt-0.5 opacity-80">{diagnostics.database?.status}</p>
+                        {diagnostics.database?.error && <p className="text-xs text-red-600 font-mono mt-2">{diagnostics.database.error}</p>}
                       </div>
-                      {diagnostics.firestore.status === 'Connected successfully' ? <CheckCircle2 className="w-6 h-6 text-emerald-500" /> : <XCircle className="w-6 h-6 text-red-500" />}
+                      {diagnostics.database?.status === 'Connected successfully' ? <CheckCircle2 className="w-6 h-6 text-emerald-500" /> : <XCircle className="w-6 h-6 text-red-500" />}
                     </div>
                   </div>
                   
-                  <div className={`p-4 rounded-xl border ${diagnostics.supabase.status === 'Connected successfully' ? 'bg-emerald-50 border-emerald-100' : 'bg-red-50 border-red-100'}`}>
+                  <div className={`p-4 rounded-xl border ${diagnostics.storage?.status === 'Connected (local filesystem)' ? 'bg-emerald-50 border-emerald-100' : 'bg-red-50 border-red-100'}`}>
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="font-bold">Supabase PostgreSQL</p>
-                        <p className="text-sm mt-0.5 opacity-80">{diagnostics.supabase.status}</p>
-                        {diagnostics.supabase.error && <p className="text-xs text-red-600 font-mono mt-2">{diagnostics.supabase.error}</p>}
+                        <p className="font-bold">Hostinger Local Storage</p>
+                        <p className="text-sm mt-0.5 opacity-80">{diagnostics.storage?.status}</p>
+                        {diagnostics.storage?.error && <p className="text-xs text-red-600 font-mono mt-2">{diagnostics.storage.error}</p>}
                       </div>
-                      {diagnostics.supabase.status === 'Connected successfully' ? <CheckCircle2 className="w-6 h-6 text-emerald-500" /> : <XCircle className="w-6 h-6 text-red-500" />}
+                      {diagnostics.storage?.status === 'Connected (local filesystem)' ? <CheckCircle2 className="w-6 h-6 text-emerald-500" /> : <XCircle className="w-6 h-6 text-red-500" />}
                     </div>
                   </div>
                 </div>

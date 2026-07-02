@@ -1,7 +1,7 @@
 "use client";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createBlog, BlogArticle } from "@/lib/cmsService";
+import { createBlog, BlogArticle } from "@/lib/api";
 import { AdminSidebar } from "../../AdminDashboard";
 import { Save, ArrowLeft, Loader2, Image as ImageIcon } from "lucide-react";
 import Link from "next/link";
@@ -21,7 +21,9 @@ export default function CreateBlog() {
     seoSchema: "",
     tags: [],
     readingTime: "",
-    status: "draft"
+    status: "draft",
+    createdAt: new Date(),
+    updatedAt: new Date(),
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -137,7 +139,7 @@ export default function CreateBlog() {
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-zinc-700 mb-1">Tags (comma separated)</label>
-                    <input type="text" value={formData.tags.join(", ")} onChange={handleTagsChange} className="w-full px-4 py-2 bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" placeholder="wedding, tips, ideas" />
+                    <input type="text" value={(formData.tags ?? []).join(", ")} onChange={handleTagsChange} className="w-full px-4 py-2 bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" placeholder="wedding, tips, ideas" />
                   </div>
                 </div>
               </div>

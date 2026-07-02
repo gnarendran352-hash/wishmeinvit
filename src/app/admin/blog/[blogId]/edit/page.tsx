@@ -1,9 +1,8 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { updateBlog, BlogArticle } from "@/lib/cmsService";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { updateBlog, getBlogById, BlogArticle } from "@/lib/api";
+
 import { AdminSidebar } from "../../../AdminDashboard";
 import { Save, ArrowLeft, Loader2, Image as ImageIcon } from "lucide-react";
 import Link from "next/link";
@@ -33,10 +32,9 @@ export default function EditBlogClient() {
   useEffect(() => {
     async function loadBlog() {
       try {
-        const docRef = doc(db, "blogs", blogId);
-        const snapshot = await getDoc(docRef);
-        if (snapshot.exists()) {
-          setFormData(snapshot.data() as Partial<BlogArticle>);
+        const data = await getBlogById(blogId);
+        if (data) {
+          setFormData(data as Partial<BlogArticle>);
         } else {
           alert("Blog not found");
           router.push("/admin/blog");

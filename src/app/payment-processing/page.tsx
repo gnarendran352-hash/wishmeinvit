@@ -4,9 +4,8 @@ import React, { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { createPurchaseRecord } from "@/lib/firestore";
+import { createPurchaseRecord, getPaymentSettings, generateDemoTransactionId, generateDemoOrderId } from "@/lib/api";
 import type { PurchaseRecord } from "@/lib/types";
-import { getPaymentSettings, generateDemoTransactionId, generateDemoOrderId } from "@/lib/paymentService";
 
 function ProcessingContent() {
   const router = useRouter();

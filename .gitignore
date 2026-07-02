@@ -62,3 +62,5 @@ Thumbs.db
 
 # Ignore copied next assets for Hostinger deployment
 /_next
+
+/src/generated/prisma

@@ -17,14 +17,13 @@ import {
 import * as fabric from "fabric";
 import QRCode from "qrcode";
 import { getTemplateById } from "@/lib/templates";
-import { saveInvitationToFirebase, compressImage } from "@/lib/firestore";
-import { auth } from "@/lib/firebase";
+import { saveInvitationToFirebase, compressImage } from "@/lib/api";
+import { trackEvent, incrementTemplateUsage } from "@/lib/api";
+import { getTemplateByIdAdmin } from "@/lib/api";
 import { FRAMES, BORDERS, ELEMENTS, BACKGROUNDS } from "@/lib/assets";
 import { GOOGLE_FONTS as FONTS, loadGoogleFont, FONT_CATEGORIES } from "@/lib/fonts";
 import type { WeddingTemplate, AssetItem, FabricObjectJSON } from "@/lib/types";
 import { loadTemplatePreserved, validateTemplateImport, type ValidationResult } from "@/lib/templatePreserver";
-import { injectBrandingLayer } from "@/lib/branding";
-import { trackEvent, incrementTemplateUsage } from "@/lib/adminFirestore";
 import { parsePdfToImages } from "@/lib/pdfParser";
 import {
   calculateSnap, drawGuides, clearGuides, drawSafeArea,
@@ -41,6 +40,7 @@ import { usePremium }  from "@/hooks/usePremium";
 import { getPaymentSettings, PaymentSettings } from "@/lib/paymentService";
 import { exportCanvas } from "@/services/exportService";
 import { buildWatermarkCSSBackground, applyBranding } from "@/utils/watermark";
+import { injectBrandingLayer } from "@/lib/branding";
 
 function SaveOverlay({ step, progress }: { step: string; progress: number }) {
   return (
@@ -274,7 +274,7 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
   // Smart Fields — auto-detected named textbox objects in the loaded template
   const [smartFields, setSmartFields] = useState<{ name: string; label: string; value: string; emoji: string }[]>([]);
 
-  // Template loading state — true while async Supabase/Firestore fetch is in progress
+  // Template loading state — true while async fetch is in progress
   const [templateLoading, setTemplateLoading] = useState(false);
 
   // Check URL params for force watermark (returned from premium checkout)
@@ -308,7 +308,7 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
     getPaymentSettings().then(setPaymentSettings);
   }, []);
 
-  /* ── Load Template — local first, Firestore fallback ── */
+  /* ── Load Template — local first, API fallback ── */
   useEffect(() => {
     if (!templateId) return;
 
@@ -345,54 +345,49 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
 
 
 
-    // 2. Fetch from Firestore (handles auto-generated IDs AND local overrides like pricing)
+    // 2. Fetch from MySQL via API (handles admin-created templates and pricing overrides)
     setTemplateLoading(true);
-    import("firebase/firestore").then(({ getDoc, doc }) => {
-      import("@/lib/firebase").then(({ db }) => {
-        getDoc(doc(db, "templates", templateId)).then((snap) => {
-          if (!snap.exists()) {
-            trackEvent("template_load_failed", { templateId });
-            setTemplateLoading(false);
-            return;
-          }
-          const data = snap.data();
-          // Build a WeddingTemplate-compatible object from Firestore data
-          let parsedCanvas = data.canvasJSON;
-          if (typeof parsedCanvas === "string") {
-            try { parsedCanvas = JSON.parse(parsedCanvas); } catch { parsedCanvas = { version: "6.0.0", objects: [], background: "#fff" }; }
-          }
-          const synthetic: WeddingTemplate = {
-            id:          snap.id,
-            name:        data.name ?? "Custom Template",
-            category:    (data.category ?? "wedding") as WeddingTemplate["category"],
-            thumbnail:   data.thumbnailBase64 ?? "",
-            tags:        data.tags ?? [],
-            canvasWidth:  data.canvasWidth ?? 1500,
-            canvasHeight: data.canvasHeight ?? 2100,
-            canvasJSON:   parsedCanvas,
-            createdAt:   "",
-            // ── Premium fields — MUST be copied from Firestore ──────────
-            isPremium: data.isPremium ?? false,
-            price:     data.price     ?? 199,
-          } as WeddingTemplate & { isPremium: boolean; price: number };
-
-          applyTemplate(synthetic);
-          setTemplateLoading(false);
-        }).catch(() => {
+    getTemplateByIdAdmin(templateId)
+      .then((tpl: any) => {
+        if (!tpl) {
           trackEvent("template_load_failed", { templateId });
           setTemplateLoading(false);
-        });
+          return;
+        }
+        const data = tpl;
+        let parsedCanvas = data.canvasJson ?? data.canvasJSON;
+        if (typeof parsedCanvas === "string") {
+          try { parsedCanvas = JSON.parse(parsedCanvas); } catch { parsedCanvas = { version: "6.0.0", objects: [], background: "#fff" }; }
+        }
+        const synthetic: WeddingTemplate = {
+          id:          data.id,
+          name:        data.title ?? data.name ?? "Custom Template",
+          category:    (data.category?.name ?? "wedding") as WeddingTemplate["category"],
+          thumbnail:   data.thumbnailUrl ?? data.thumbnailBase64 ?? "",
+          tags:        (data.tags ?? []).map((t: any) => t.tag?.name ?? t.name ?? t),
+          canvasWidth:  (parsedCanvas as any)?.width ?? 1500,
+          canvasHeight: (parsedCanvas as any)?.height ?? 2100,
+          canvasJSON:   parsedCanvas,
+          createdAt:   data.createdAt ?? "",
+          // ── Premium fields from MySQL ─────────────────────────────
+          isPremium: data.isPremium ?? false,
+          price:     data.price     ?? 199,
+        } as WeddingTemplate & { isPremium: boolean; price: number };
+
+        applyTemplate(synthetic);
+        setTemplateLoading(false);
+      })
+      .catch(() => {
+        trackEvent("template_load_failed", { templateId });
+        setTemplateLoading(false);
       });
-    });   // closes import("firebase/firestore")
 
 
-    // 3. Supabase — UUID-format template IDs (uploaded via ZIP)
+    // 3. MySQL — UUID-format template IDs (created via admin/upload)
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (UUID_RE.test(templateId)) {
       setTemplateLoading(true);
-      Promise.all([
-        import("@/lib/supabaseTemplates").then(m => m.getSupabaseTemplateById(templateId)),
-      ]).then(async ([meta]) => {
+      getTemplateByIdAdmin(templateId).then(async (meta: any) => {
         if (!meta) { trackEvent("template_load_failed", { templateId }); return; }
         try {
           const res  = await fetch(meta.template_url);
@@ -956,7 +951,7 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
         }
       });
 
-      // 5. Compress images + save to Firestore
+      // 5. Compress images + save to database
       setSaveStep("Saving to database..."); setSaveProgress(65);
 
       const result = await saveInvitationToFirebase(
@@ -986,7 +981,7 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
 
       // Track successful save analytics
       trackEvent("template_save", { templateId, invitationId: result.invitationId });
-      // Increment template usage count in Firestore
+      // Increment template usage count in database
       incrementTemplateUsage(templateId);
 
       setIsSaving(false);
@@ -1353,7 +1348,7 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
     saveStateToHistory();
   };
 
-  /* ── Admin: Upload edited template to Firestore ── */
+  /* ── Admin: Upload edited template ── */
   const handleUploadTemplate = async () => {
     if (!fabricCanvasRef.current) return;
     setIsUploading(true);
@@ -1387,37 +1382,38 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
       // 4. Small JPEG thumbnail
       const thumb = cv.toDataURL({ format: "jpeg" as any, quality: 0.7, multiplier: 0.25 });
 
-      // 5. Save to Firestore templates collection
-      const [{ addDoc, updateDoc, doc, collection, serverTimestamp }, { db }] =
-        await Promise.all([import("firebase/firestore"), import("@/lib/firebase")]);
+      // 5. Save via API
+      const isNewId = templateId && templateId.length >= 20 && !templateId.includes("-");
 
-      const isFirestoreId = templateId && templateId.length >= 20 && !templateId.includes("-");
+      const uploadPayload: Record<string, unknown> = {
+        name:            uploadName || template?.name || "Admin Template",
+        category:        uploadCategory,
+        tags:            uploadTags ? uploadTags.split(",").map((t: string) => t.trim()).filter(Boolean) : (template?.tags || []),
+        canvasJSON:      JSON.stringify(canvasJSON),
+        thumbnailBase64: thumb,
+        canvasWidth:     nativeW,
+        canvasHeight:    nativeH,
+        isPremium:       template?.isPremium ?? false,
+        price:           template?.price ?? 199,
+        status:          "published",
+      };
 
-      if (isFirestoreId) {
-        await updateDoc(doc(db, "templates", templateId), {
-          name:            uploadName || template?.name || "Admin Template",
-          category:        uploadCategory,
-          tags:            uploadTags ? uploadTags.split(",").map((t: string) => t.trim()).filter(Boolean) : (template?.tags || []),
-          canvasJSON:      JSON.stringify(canvasJSON),
-          thumbnailBase64: thumb,
-          canvasWidth:     nativeW,
-          canvasHeight:    nativeH,
-          updatedAt:       serverTimestamp(),
-        });
-      } else {
-        await addDoc(collection(db, "templates"), {
-          name:            uploadName || template?.name || "Admin Template",
-          category:        uploadCategory,
-          tags:            uploadTags ? uploadTags.split(",").map((t: string) => t.trim()).filter(Boolean) : [],
-          canvasJSON:      JSON.stringify(canvasJSON),
-          thumbnailBase64: thumb,
-          canvasWidth:     nativeW,
-          canvasHeight:    nativeH,
-          isPublished:     true,
-          createdAt:       serverTimestamp(),
-          updatedAt:       serverTimestamp(),
-        });
+      if (isNewId) {
+        uploadPayload.id = templateId;
       }
+
+      const res = await fetch("/api/admin/templates/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(uploadPayload),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Upload failed" }));
+        throw new Error(err.error || "Upload failed");
+      }
+
+      await res.json();
 
       setUploadDone(true);
       setShowUploadDialog(false);
@@ -2133,7 +2129,7 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
 
           <div className="p-3.5 bg-blue-50 border border-blue-100 rounded-xl text-xs text-zinc-600 space-y-1">
             <p className="font-bold text-blue-700 mb-1">💡 Storage Tips</p>
-            <p className="text-zinc-500">• Photos are <strong>compressed</strong> inside the Firestore document</p>
+            <p className="text-zinc-500">• Photos are <strong>compressed</strong> to fit storage limits</p>
             <p className="text-zinc-500">• PDFs render at 2× resolution for crispness</p>
             <p className="text-zinc-500">• For best results use files under <strong>1MB</strong></p>
           </div>
@@ -2474,7 +2470,7 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
       {/* ── Upload success toast ── */}
       {uploadDone && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] bg-emerald-600 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2 text-sm font-bold animate-slide-in">
-          <Check className="w-5 h-5" /> Template uploaded to Firestore!
+          <Check className="w-5 h-5" /> Template saved successfully!
         </div>
       )}
 
@@ -2607,7 +2603,7 @@ export default function EditorPage({ adminMode = false }: { adminMode?: boolean 
               <h3 className="text-lg font-extrabold text-[#722F37] mb-1">
                 {templateId && templateId.length >= 20 && !templateId.includes("-") ? "Save Changes" : "Upload Template"}
               </h3>
-              <p className="text-xs text-zinc-400 mb-5">Save this design as a new template in Firestore</p>
+              <p className="text-xs text-zinc-400 mb-5">Save this design as a new template in the database</p>
               <div className="flex flex-col gap-4">
                 <div>
                   <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block mb-1.5">Template Name</label>

@@ -153,7 +153,7 @@ function ArticleCard({ article }: { article: Article }) {
           <span
             className={`text-xs font-semibold px-3 py-1 rounded-full ${colorClass}`}
           >
-            {article.category}
+            {typeof article.category === "string" ? article.category : (article.category as any)?.name ?? ""}
           </span>
           <span className="text-xs text-gray-400">{article.date}</span>
         </div>

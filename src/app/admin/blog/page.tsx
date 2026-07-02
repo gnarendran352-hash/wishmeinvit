@@ -1,11 +1,9 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AdminSidebar } from "../AdminDashboard";
-import { getAllBlogs, deleteBlog, BlogArticle } from "@/lib/cmsService";
+import { getAllBlogs, deleteBlog, BlogArticle } from "@/lib/api";
 import { BookOpen, Plus, Edit, Trash2, Search, Loader2 } from "lucide-react";
 
 export default function AdminBlogList() {
@@ -15,14 +13,26 @@ export default function AdminBlogList() {
   const router = useRouter();
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        router.push("/admin/login");
-        return;
+    let cancelled = false;
+    async function check() {
+      try {
+        const res = await fetch("/api/auth/login", { method: "GET", headers: { "Content-Type": "application/json" } });
+        const data = await res.json().catch(() => ({ user: null }));
+        if (!cancelled) {
+          if (!res.ok || !data?.user) {
+            router.push("/admin/login");
+            return;
+          }
+          fetchBlogs();
+        }
+      } catch {
+        if (!cancelled) {
+          router.push("/admin/login");
+        }
       }
-      fetchBlogs();
-    });
-    return () => unsub();
+    }
+    check();
+    return () => { cancelled = true; };
   }, [router]);
 
   const fetchBlogs = async () => {
@@ -105,7 +115,7 @@ export default function AdminBlogList() {
                   {filteredBlogs.map(blog => (
                     <tr key={blog.id} className="border-b border-zinc-100 hover:bg-zinc-50 transition-colors">
                       <td className="py-4 px-6 font-bold text-zinc-900">{blog.title}</td>
-                      <td className="py-4 px-6 text-zinc-500">{blog.category || "General"}</td>
+                      <td className="py-4 px-6 text-zinc-500">{typeof blog.category === "string" ? blog.category : (blog.category as any)?.name ?? "General"}</td>
                       <td className="py-4 px-6">
                         <span className={'px-2 py-1 rounded-md text-xs font-bold ' + (blog.status === 'published' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700')}>
                           {blog.status.toUpperCase()}

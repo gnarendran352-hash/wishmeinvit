@@ -1,14 +1,12 @@
 "use client";
 import React, { useEffect, useState, useMemo, useCallback } from "react";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AdminSidebar } from "../AdminDashboard";
 import {
   getAllPages, deletePage, CmsPage, CmsPageType, CmsPageStatus,
   seedDefaultPages, publishPage, unpublishPage, duplicatePage,
-} from "@/lib/cmsService";
+} from "@/lib/api";
 import {
   FileText, Plus, Edit, Trash2, Search, Loader2, Sparkles, ShieldAlert,
   Globe, EyeOff, Copy, CheckSquare, Square, RefreshCw, Archive, Send,
@@ -19,7 +17,9 @@ import {
 type FilterStatus = "all" | CmsPageStatus;
 type FilterType = "all" | CmsPageType;
 
-const PAGE_TYPE_LABELS: Record<CmsPageType, { label: string; color: string }> = {
+type PageTypeLabel = { label: string; color: string };
+
+const PAGE_TYPE_LABELS: Record<string, PageTypeLabel> = {
   system:     { label: "System",     color: "bg-zinc-100 text-zinc-600" },
   custom:     { label: "Custom",     color: "bg-blue-100 text-blue-700" },
   legal:      { label: "Legal",      color: "bg-amber-100 text-amber-700" },
@@ -55,11 +55,26 @@ export default function AdminPagesList() {
   };
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
-      if (!user) { router.push("/admin/login"); return; }
-      loadPages();
-    });
-    return () => unsub();
+    let cancelled = false;
+    async function check() {
+      try {
+        const res = await fetch("/api/auth/login", { method: "GET", headers: { "Content-Type": "application/json" } });
+        const data = await res.json().catch(() => ({ user: null }));
+        if (!cancelled) {
+          if (!res.ok || !data?.user) {
+            router.push("/admin/login");
+            return;
+          }
+          loadPages();
+        }
+      } catch {
+        if (!cancelled) {
+          router.push("/admin/login");
+        }
+      }
+    }
+    check();
+    return () => { cancelled = true; };
   }, [router]);
 
   const loadPages = useCallback(async () => {
@@ -67,7 +82,7 @@ export default function AdminPagesList() {
       setLoading(true);
       const data = await getAllPages();
       // Sort: custom > system, then alphabetically
-      data.sort((a, b) => {
+      data.sort((a: CmsPage, b: CmsPage) => {
         if (a.pageType === "custom" && b.pageType !== "custom") return -1;
         if (b.pageType === "custom" && a.pageType !== "custom") return 1;
         return a.title.localeCompare(b.title);
@@ -110,7 +125,7 @@ export default function AdminPagesList() {
   };
 
   const handleDuplicate = async (page: CmsPage) => {
-    await duplicatePage(page);
+    await duplicatePage(page.id);
     await loadPages();
     showToast("Page duplicated.");
   };
@@ -352,10 +367,10 @@ export default function AdminPagesList() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-100">
-                    {filteredPages.map(page => {
-                      const typeInfo = PAGE_TYPE_LABELS[page.pageType] || PAGE_TYPE_LABELS.system;
-                      const statusInfo = STATUS_LABELS[page.status] || STATUS_LABELS.draft;
-                      const isSelected = selected.has(page.id!);
+                      {filteredPages.map(page => {
+                        const typeInfo = PAGE_TYPE_LABELS[page.pageType || "custom"] || PAGE_TYPE_LABELS.custom;
+                        const statusInfo = STATUS_LABELS[page.status] || STATUS_LABELS.draft;
+                        const isSelected = selected.has(page.id!);
 
                       return (
                         <tr

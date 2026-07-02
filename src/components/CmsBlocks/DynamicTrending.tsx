@@ -11,7 +11,7 @@ export default function DynamicTrending({ templates }: { templates: any[] }) {
   const [trendFilter, setTrendFilter] = useState("All");
 
   const showcaseTemplates = templates
-    .filter(t => trendFilter === "All" || (t.category && t.category.includes(trendFilter)))
+    .filter(t => trendFilter === "All" || (typeof t.category === "string" && t.category.includes(trendFilter)))
     .slice(0, 8); // Assuming limit of 8 for trending
 
   return (
@@ -42,7 +42,7 @@ export default function DynamicTrending({ templates }: { templates: any[] }) {
             <ProductCard key={tpl.id}
               img={tpl.preview_url || tpl.thumbnail || `/wishmeinvites/tamil-inviites-0${(i % 4) + 1}.jpg`}
               name={tpl.name}
-              subtitle={tpl.category}
+              subtitle={typeof tpl.category === "string" ? tpl.category : tpl.category?.name ?? ""}
               price={tpl.isPremium ? (tpl.currency || "₹") + (tpl.price || "499") : "Free"}
               templateId={tpl.id}
               isPremium={tpl.isPremium}

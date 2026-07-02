@@ -9,7 +9,7 @@
    ============================================= */
 
 import { v4 as uuidv4 } from "uuid";
-import type { ZipPackage } from "./supabaseStorage";
+import type { ZipPackage } from "./storageClient";
 import { rescaleToCanvas } from "./templateProcessor";
 
 export interface ZipValidationResult {

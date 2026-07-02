@@ -6,14 +6,14 @@ import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
-import { getSiteConfig } from "@/lib/firestore";
+import { getSiteConfig, getPublishedTemplates } from "@/lib/api";
 import type { SiteConfig } from "@/lib/types";
 import { Search, Sparkles, Eye, ArrowRight, Heart, X, Loader2, RefreshCw, Crown } from "lucide-react";
 import { TEMPLATE_CATEGORIES } from "@/lib/types";
 import type { TemplateCategory } from "@/lib/types";
-import { getPublishedTemplates } from "@/lib/adminFirestore";
-import type { FirestoreTemplate } from "@/lib/adminTypes";
+import type { FirestoreTemplate as ApiTemplate } from "@/lib/adminTypes";
 import StaticCanvasPreview from "@/components/StaticCanvasPreview";
+import { getUserPurchasedTemplates } from "@/app/actions";
 
 /* ── Unified template shape for rendering ── */
 interface DisplayTemplate {
@@ -24,19 +24,17 @@ interface DisplayTemplate {
   isPremium: boolean;
   price: number;
   currency: string;
-  fromFirestore: boolean;
-  fromSupabase: boolean;
+  fromApi: boolean;
   thumbnailBase64?: string;
   previewUrl?: string;
-  propertyId?: string;
 }
 
-/* Convert Firestore template to display shape */
-function firestoreToDisplay(t: FirestoreTemplate): DisplayTemplate {
+/* Convert API template to display shape */
+function apiToDisplay(t: ApiTemplate): DisplayTemplate {
   return {
     id: t.id!, name: t.name, category: t.category,
     tags: t.tags ?? [], isPremium: t.isPremium, price: t.price, currency: t.currency,
-    fromFirestore: true, fromSupabase: false, thumbnailBase64: t.thumbnailBase64, propertyId: t.propertyId,
+    fromApi: true, thumbnailBase64: t.thumbnailBase64,
   };
 }
 
@@ -67,62 +65,31 @@ function TemplatesPageContent() {
       import("@/lib/firebase").then(({ app: fbApp }) => {
         const user = getAuth(fbApp).currentUser;
         if (!user) return;
-        import("firebase/firestore").then(({ getDoc, doc, collection, getDocs, query, where }) => {
-          import("@/lib/firebase").then(({ db }) => {
-            getDocs(query(collection(db, "purchases"), where("userId", "==", user.uid), where("paid", "==", true)))
-              .then(snap => {
-                const ids = new Set<string>(snap.docs.map(d => (d.data().templateId as string)).filter(Boolean));
-                setPurchasedIds(ids);
-              }).catch(() => {});
-          });
-        });
+        getUserPurchasedTemplates(user.uid)
+          .then(ids => setPurchasedIds(new Set(ids)))
+          .catch(() => {});
       });
     }).catch(() => {});
   }, []);
 
-  /* ── Load from both Firebase Firestore AND Supabase ── */
+  /* ── Load templates from API ── */
   useEffect(() => {
     setLoadingFS(true);
 
-    const firestoreLoad = getPublishedTemplates().catch(() => [] as FirestoreTemplate[]);
-    const supabaseLoad  = import("@/lib/supabaseTemplates")
-      .then(m => m.getPublishedSupabaseTemplates())
-      .catch(() => [] as import("@/lib/supabaseTemplates").SupabaseTemplate[]);
-
-    Promise.all([firestoreLoad, supabaseLoad])
-      .then(([fsTemplates, sbTemplates]) => {
-        const supabaseDisplays: DisplayTemplate[] = sbTemplates.map(t => ({
-          id:            t.id,
-          name:          t.name,
-          category:      t.category,
-          tags:          t.tags ?? [],
+    getPublishedTemplates()
+      .then((apiTemplates: Record<string, unknown>[]) => {
+        const apiDisplays: DisplayTemplate[] = apiTemplates.map((t) => ({
+          id:            t.id as string,
+          name:          (t as any).title || (t as any).name || "Untitled",
+          category:      (t as any).category?.name || (t as any).category || "wedding",
+          tags:          ((t as any).tags ?? []) as string[],
           isPremium:     (t as any).isPremium ?? false,
-          price:         (t as any).price ?? 199,
+          price:         parseFloat((t as any).price ?? "199"),
           currency:      (t as any).currency ?? "INR",
-          fromFirestore: false,
-          fromSupabase:  true,
-          previewUrl:    t.preview_url ?? undefined,
-          propertyId:    t.propertyId,
+          fromApi:       true,
+          previewUrl:    (t as any).thumbnailUrl ?? (t as any).previewUrl ?? undefined,
         }));
-
-        // ALWAYS merge all sources:
-        // 1. Supabase ZIP uploads (newest first — shows NEW badge)
-        // 2. Firestore admin-created templates
-        // 3. Local built-in templates as base layer
-        const merged: DisplayTemplate[] = [
-          ...supabaseDisplays,
-          ...fsTemplates.map(firestoreToDisplay),
-        ];
-
-        // Deduplicate by ID (in case same template appears in multiple sources)
-        const seen = new Set<string>();
-        const deduped = merged.filter(t => {
-          if (seen.has(t.id)) return false;
-          seen.add(t.id);
-          return true;
-        });
-
-        setTemplates(deduped);
+        setTemplates(apiDisplays);
       })
       .finally(() => setLoadingFS(false));
   }, []);
@@ -131,7 +98,7 @@ function TemplatesPageContent() {
     return templates.filter((t) => {
       const matchesCategory = selectedCategory === "all" || t.category?.toLowerCase() === (selectedCategory as string).toLowerCase();
       const matchesSearch =
-        t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (t.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
         (t.tags ?? []).some((tag) => tag.toLowerCase().includes(searchQuery.toLowerCase()));
       return matchesCategory && matchesSearch;
     });
@@ -287,13 +254,6 @@ function TemplatesPageContent() {
                           </div>
                         )}
 
-                        {/* Supabase / new badge */}
-                        {template.fromSupabase && (
-                          <div className="absolute top-2 right-2 z-20 bg-gradient-to-r from-[#722F37] to-[#B76E79] text-white text-[8px] font-bold px-2 py-0.5 rounded-full shadow">
-                            NEW
-                          </div>
-                        )}
-
                         {/* Premium / Purchased badge — top-left */}
                         {template.isPremium && (
                           purchasedIds.has(template.id) ? (
@@ -345,10 +305,10 @@ function TemplatesPageContent() {
                         <h3 className="font-heading font-bold text-xs sm:text-sm text-[#2C2C2C] leading-tight line-clamp-1">
                           {template.name}
                         </h3>
-                        {template.propertyId && (
+                        {template.id && (
                           <div className="flex">
                             <span className="text-[9px] font-bold text-zinc-400 bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200">
-                              {template.propertyId}
+                              {template.id.slice(0, 8)}...
                             </span>
                           </div>
                         )}
