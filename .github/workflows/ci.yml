@@ -38,4 +38,6 @@ jobs:
         env:
           NEXT_PUBLIC_SITE_URL: https://wishmeinvites.com
           NEXT_PUBLIC_PAYMENT_MODE: demo
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
           NEXT_TELEMETRY_DISABLED: "1"
