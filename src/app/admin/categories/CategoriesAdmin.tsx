@@ -1,10 +1,12 @@
 "use client";
 import React, { useEffect, useState, useCallback } from "react";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 import {
   Loader2, Plus, Edit2, Trash2, Eye, EyeOff, AlertCircle, X,
   Tag, Check, GripVertical,
 } from "lucide-react";
-import { getAllCategories, createCategory, updateCategory, deleteCategory } from "@/lib/api";
+import { getAllCategories, createCategory, updateCategory, deleteCategory } from "@/lib/adminFirestore";
 import type { FirestoreCategory } from "@/lib/adminTypes";
 import { AdminSidebar } from "../AdminDashboard";
 
@@ -23,26 +25,11 @@ export default function CategoriesAdmin() {
   const [form, setForm] = useState({ name: "", slug: "", icon: "💍", isVisible: true, sortOrder: 0 });
 
   useEffect(() => {
-    let cancelled = false;
-    async function check() {
-      try {
-        const res = await fetch("/api/auth/login", { method: "GET", headers: { "Content-Type": "application/json" } });
-        const data = await res.json().catch(() => ({ user: null }));
-        if (!cancelled) {
-          if (!res.ok || !data?.user) {
-            window.location.href = "/admin/login";
-            return;
-          }
-          setUid(data.user.uid); setAuthed(true); setAuthLoading(false);
-        }
-      } catch {
-        if (!cancelled) {
-          window.location.href = "/admin/login";
-        }
-      }
-    }
-    check();
-    return () => { cancelled = true; };
+    const unsub = onAuthStateChanged(auth, user => {
+      if (!user) { window.location.href = "/admin/login"; return; }
+      setUid(user.uid); setAuthed(true); setAuthLoading(false);
+    });
+    return unsub;
   }, []);
 
   const load = useCallback(async () => {
@@ -74,11 +61,11 @@ export default function CategoriesAdmin() {
     try {
       const data = { ...form, slug: form.slug || slugify(form.name) };
       if (editId) {
-        await updateCategory({ ...data, id: editId });
+        await updateCategory(editId, data, uid);
         setCategories(p => p.map(c => c.id === editId ? { ...c, ...data } : c));
       } else {
-        const newCat = await createCategory(data) as any;
-        setCategories(p => [...p, { id: newCat?.id || crypto.randomUUID(), ...data, createdAt: null }]);
+        const id = await createCategory(data, uid);
+        setCategories(p => [...p, { id, ...data, createdAt: null }]);
       }
       setShowForm(false);
     } catch { setError("Failed to save category."); }
@@ -88,14 +75,14 @@ export default function CategoriesAdmin() {
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Delete category "${name}"? This cannot be undone.`)) return;
     try {
-      await deleteCategory(id);
+      await deleteCategory(id, name, uid);
       setCategories(p => p.filter(c => c.id !== id));
     } catch { setError("Delete failed."); }
   };
 
   const toggleVisible = async (cat: FirestoreCategory) => {
     try {
-      await updateCategory({ ...cat, isVisible: !cat.isVisible });
+      await updateCategory(cat.id!, { isVisible: !cat.isVisible }, uid);
       setCategories(p => p.map(c => c.id === cat.id ? { ...c, isVisible: !c.isVisible } : c));
     } catch { setError("Update failed."); }
   };

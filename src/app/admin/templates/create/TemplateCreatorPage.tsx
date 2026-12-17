@@ -2,7 +2,9 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import * as fabric from "fabric";
-import { createTemplate, getAllCategories } from "@/lib/api";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { createTemplate, getAllCategories } from "@/lib/adminFirestore";
 import type { FirestoreCategory } from "@/lib/adminTypes";
 import {
   ArrowLeft, Loader2, Save, Type, ImageIcon, Palette,
@@ -97,26 +99,11 @@ export default function TemplateCreatorPage() {
 
   /* ── Auth guard ── */
   useEffect(() => {
-    let cancelled = false;
-    async function check() {
-      try {
-        const res = await fetch("/api/auth/login", { method: "GET", headers: { "Content-Type": "application/json" } });
-        const data = await res.json().catch(() => ({ user: null }));
-        if (!cancelled) {
-          if (!res.ok || !data?.user) {
-            router.replace("/admin/login");
-            return;
-          }
-          setUid(data.user.uid); setAuthReady(true);
-        }
-      } catch {
-        if (!cancelled) {
-          router.replace("/admin/login");
-        }
-      }
-    }
-    check();
-    return () => { cancelled = true; };
+    const unsub = onAuthStateChanged(auth, u => {
+      if (!u) { router.replace("/admin/login"); return; }
+      setUid(u.uid); setAuthReady(true);
+    });
+    return unsub;
   }, [router]);
 
   /* ── Load categories ── */
@@ -316,7 +303,7 @@ export default function TemplateCreatorPage() {
         price:           0,
         currency:        "INR",
         tags:            [],
-      });
+      }, uid);
       setSaved(true);
       setTimeout(() => router.push("/admin/templates"), 1200);
     } catch (err) {

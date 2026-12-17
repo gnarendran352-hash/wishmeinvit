@@ -1,7 +1,8 @@
+import { TEMPLATES } from "@/lib/templates";
 import EditorPage from "./EditorPage";
 
 export function generateStaticParams() {
-  return [];
+  return TEMPLATES.map((template) => ({ templateId: template.id }));
 }
 
 import { Suspense } from "react";

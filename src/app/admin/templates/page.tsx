@@ -14,34 +14,34 @@ import TemplatesAdmin from "./TemplatesAdmin";
  * without duplicating UI or causing nested-sidebar issues.
  */
 export default function Page() {
-  const [tab, setTab] = useState<"zip" | "builtin">("zip");
+  const [tab, setTab] = useState<"supabase" | "firebase">("supabase");
 
   // Shared tab bar rendered inside each component's header
   const tabBar = (
     <div className="border-b border-zinc-200 bg-white px-6 flex items-center gap-1 pt-3 flex-shrink-0">
       <button
-        onClick={() => setTab("zip")}
+        onClick={() => setTab("supabase")}
         className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-sm font-bold border-b-2 transition-all -mb-px ${
-          tab === "zip"
+          tab === "supabase"
             ? "border-[#722F37] text-[#722F37] bg-[#FFF0F3]"
             : "border-transparent text-zinc-400 hover:text-zinc-600"
         }`}
       >
-        ☁️ ZIP Templates
+        ☁️ ZIP Templates (Supabase)
       </button>
       <button
-        onClick={() => setTab("builtin")}
+        onClick={() => setTab("firebase")}
         className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-sm font-bold border-b-2 transition-all -mb-px ${
-          tab === "builtin"
+          tab === "firebase"
             ? "border-[#722F37] text-[#722F37] bg-[#FFF0F3]"
             : "border-transparent text-zinc-400 hover:text-zinc-600"
         }`}
       >
-        🔥 Built-in Templates
+        🔥 Built-in Templates (Firebase)
       </button>
     </div>
   );
 
-  if (tab === "zip") return <SupabaseTemplatesAdmin tabBar={tabBar} />;
+  if (tab === "supabase") return <SupabaseTemplatesAdmin tabBar={tabBar} />;
   return <TemplatesAdmin tabBar={tabBar} />;
 }

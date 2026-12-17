@@ -6,7 +6,7 @@ import {
   getSiteConfig,
   updateSiteConfig,
   DEFAULT_SITE_CONFIG,
-} from "@/lib/api";
+} from "@/lib/firestore";
 import type { SiteConfig, MenuItem, SocialLink } from "@/lib/types";
 import { AlertCircle, GripVertical, ArrowUp, ArrowDown, X } from "lucide-react";
 

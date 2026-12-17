@@ -8,10 +8,11 @@ import {
   Share2, Copy, Check, AlertCircle, Loader2, MessageSquare, Info, ExternalLink,
 } from "lucide-react";
 
-import { getInvitationFromFirebase } from "@/lib/api";
-import type { FirestoreInvitation } from "@/lib/adminTypes";
+import { getInvitationFromFirebase } from "@/lib/firestore";
+import type { FirestoreInvitation } from "@/lib/firestore";
 import { getTemplateById } from "@/lib/templates";
-import { trackEvent } from "@/lib/api";
+import type { Timestamp } from "firebase/firestore";
+import { trackEvent } from "@/lib/adminFirestore";
 import {
   applyFabricWatermark, removeFabricWatermark,
   applyCanvas2DWatermark, buildWatermarkCSSBackground,
@@ -71,8 +72,8 @@ export default function PublicCardPage() {
             mapsUrl:      "",
           },
           invitationUrl: "",
-          createdAt:     null as unknown as Date,
-          updatedAt:     null as unknown as Date,
+          createdAt:     null as unknown as Timestamp,
+          updatedAt:     null as unknown as Timestamp,
         };
         setInvitation(demoInv);
         setIsDemo(true);
@@ -102,7 +103,7 @@ export default function PublicCardPage() {
   useEffect(() => {
     if (!invitation?.canvasJson || !canvasElRef.current || canvasReady) return;
 
-    /* The canvas was saved at these dimensions — use actual saved values, not hardcoded */
+    /* The canvas was saved at these dimensions — use actual Firestore values, not hardcoded */
     let savedW = invitation.canvasWidth  || 1500;
     let savedH = invitation.canvasHeight || 2100;
 
@@ -116,7 +117,7 @@ export default function PublicCardPage() {
 
     // ── AUTHORITATIVE CANVAS SIZE: Read from the canvasJson itself ──
     // The upload pipeline (ZIP + PPTX) always stores width/height in the JSON.
-    // This overrides any stale canvasWidth/canvasHeight from old uploads.
+    // This overrides any stale Firestore canvasWidth/canvasHeight from old uploads.
     try {
       const parsedForSize = JSON.parse(invitation.canvasJson) as Record<string, unknown>;
       const jsonW = parsedForSize.width  as number | undefined;
@@ -474,7 +475,7 @@ export default function PublicCardPage() {
   const previewSrc   = invitation?.previewData || "";
 
   const savedW = invitation?.canvasWidth  || 1500;
-  // Use actual saved height (e.g. 2116 for purple template, not hardcoded 2100)
+  // Use actual saved height from Firestore (e.g. 2116 for purple template, not hardcoded 2100)
   const savedH = invitation?.canvasHeight || 2116;
   // Use SAME formula as useEffect so wrapper dimensions always match canvas
   const maxW   = isMounted ? Math.min(430, window.innerWidth - 24) : 430;

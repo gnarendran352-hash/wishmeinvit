@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { getFeatureToggles, updateFeatureToggles, FeatureToggles } from "@/lib/api";
+import { getFeatureToggles, updateFeatureToggles, FeatureToggles } from "@/lib/cmsService";
 import { Zap, Save, Loader2, AlertCircle } from "lucide-react";
 import { AdminSidebar } from "../AdminDashboard";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 
 export default function FeatureTogglesAdminPage() {
   const [toggles, setToggles] = useState<FeatureToggles>({
@@ -28,27 +30,15 @@ export default function FeatureTogglesAdminPage() {
   const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => {
-    let cancelled = false;
-    async function check() {
-      try {
-        const res = await fetch("/api/auth/login", { method: "GET", headers: { "Content-Type": "application/json" } });
-        const data = await res.json().catch(() => ({ user: null }));
-        if (!cancelled) {
-          if (!res.ok || !data?.user) {
-            window.location.href = "/admin/login";
-            return;
-          }
-          setAuthed(true);
-          setAuthLoading(false);
-        }
-      } catch {
-        if (!cancelled) {
-          window.location.href = "/admin/login";
-        }
+    const unsub = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        setAuthed(true);
+      } else {
+        window.location.href = "/admin/login";
       }
-    }
-    check();
-    return () => { cancelled = true; };
+      setAuthLoading(false);
+    });
+    return () => unsub();
   }, []);
 
   useEffect(() => {

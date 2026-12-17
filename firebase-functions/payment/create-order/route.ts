@@ -16,8 +16,8 @@ function getAdminDb() {
   if (!getApps().length) {
     initializeApp({
       credential: cert({
-        projectId:   process.env.FIREBASE_PROJECT_ID   ?? "wish-me-invites",
-        clientEmail: process.env.FIREBASE_CLIENT_EMAIL ?? "firebase-adminsdk-fbsvc@wish-me-invites.iam.gserviceaccount.com",
+        projectId:   process.env.FIREBASE_PROJECT_ID   ?? "wedding-i",
+        clientEmail: process.env.FIREBASE_CLIENT_EMAIL ?? "",
         privateKey:  (process.env.FIREBASE_PRIVATE_KEY ?? "").replace(/\\n/g, "\n"),
       }),
     });
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
       customerName:  customerName  || "Guest User",
       customerEmail: customerEmail || "guest@wishmeinvites.com",
       customerPhone: customerPhone || "9999999999",
-      returnUrl:     `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://wish-me-invites.web.app"}/editor/${templateId}?payment=success`,
+      returnUrl:     `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://wedding-i.web.app"}/editor/${templateId}?payment=success`,
     });
 
     /* ── Save pending order to Firestore ── */

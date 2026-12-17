@@ -1,37 +1,7 @@
-/* ========================================
-   WEDDINGCRAFT - CMS SERVICE
-   NOW: Browser-safe wrappers calling API routes
-   ======================================== */
+import { db } from "./firebase";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 
-import {
-  getFeatureToggles,
-  updateFeatureToggles,
-  getSystemSettings,
-  updateSystemSettings,
-  getHomepageSettings,
-  updateHomepageSettings,
-  getCmsPageBySlug,
-  getCmsPageById,
-  getAllBlogs,
-  getBlogBySlug,
-  getSiteConfig,
-  getAllPages,
-  createPage,
-  createBlog,
-} from "@/lib/api";
-
-async function fetchJSON(input: RequestInfo, init?: RequestInit): Promise<any> {
-  const res = await fetch(input, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `HTTP ${res.status}`);
-  }
-  return res.json();
-}
+const SETTINGS_COLLECTION = "settings";
 
 // --- Feature Toggles ---
 export interface FeatureToggles {
@@ -62,7 +32,29 @@ const defaultFeatureToggles: FeatureToggles = {
   referralSystem: false,
 };
 
-export { getFeatureToggles, updateFeatureToggles };
+export async function getFeatureToggles(): Promise<FeatureToggles> {
+  try {
+    const docRef = doc(db, SETTINGS_COLLECTION, "featureToggles");
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+      return { ...defaultFeatureToggles, ...(docSnap.data() as Partial<FeatureToggles>) };
+    }
+    return defaultFeatureToggles;
+  } catch (error) {
+    console.error("Error fetching feature toggles:", error);
+    return defaultFeatureToggles;
+  }
+}
+
+export async function updateFeatureToggles(settings: Partial<FeatureToggles>): Promise<void> {
+  try {
+    const docRef = doc(db, SETTINGS_COLLECTION, "featureToggles");
+    await setDoc(docRef, settings, { merge: true });
+  } catch (error) {
+    console.error("Error updating feature toggles:", error);
+    throw error;
+  }
+}
 
 // --- System Settings ---
 export interface SystemSettings {
@@ -91,235 +83,76 @@ const defaultSystemSettings: SystemSettings = {
   maintenanceBanner: "We are currently undergoing maintenance. Check back soon!",
 };
 
-export { getSystemSettings, updateSystemSettings };
+export async function getSystemSettings(): Promise<SystemSettings> {
+  try {
+    const docRef = doc(db, SETTINGS_COLLECTION, "systemSettings");
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+      return { ...defaultSystemSettings, ...(docSnap.data() as Partial<SystemSettings>) };
+    }
+    return defaultSystemSettings;
+  } catch (error) {
+    console.error("Error fetching system settings:", error);
+    return defaultSystemSettings;
+  }
+}
+
+export async function updateSystemSettings(settings: Partial<SystemSettings>): Promise<void> {
+  try {
+    const docRef = doc(db, SETTINGS_COLLECTION, "systemSettings");
+    await setDoc(docRef, settings, { merge: true });
+  } catch (error) {
+    console.error("Error updating system settings:", error);
+    throw error;
+  }
+}
 
 // --- Homepage Settings ---
-export type HomepageSettings = {
-  heroHeading?: string;
-  heroSubheading?: string;
-  heroButtonText?: string;
-  heroButtonUrl?: string;
-  promoBannerEnabled?: boolean;
-  promoBannerText?: string;
-  categoriesSectionTitle?: string;
-  categoriesSectionSubtitle?: string;
-  recentSectionEnabled?: boolean;
-  recentSectionTitle?: string;
-  trendingSectionEnabled?: boolean;
-  trendingSectionTitle?: string;
-  trendingSectionOrder?: number;
-  trendingSectionLimit?: number;
-  trendingTemplates?: string[];
-  categoryTemplates?: Record<string, string>;
-  tamilSectionEnabled?: boolean;
-  tamilSectionHeading?: string;
-  tamilSectionSubheading?: string;
-  tamilSectionDescription?: string;
-  tamilSectionOrder?: number;
-  tamilSectionLimit?: number;
-  tamilTemplates?: string[];
-  whatsappSectionEnabled?: boolean;
-  whatsappSectionTitle?: string;
-  whatsappSectionOrder?: number;
-  whatsappSectionLimit?: number;
-  whatsappTemplates?: string[];
-  weddingWebsiteSectionEnabled?: boolean;
-  weddingWebsiteSectionTitle?: string;
-  weddingWebsiteSectionOrder?: number;
-  weddingWebsiteSectionLimit?: number;
-  weddingWebsiteTemplates?: string[];
-  testimonialsSectionEnabled?: boolean;
-  testimonialsSectionTitle?: string;
-  testimonialsSectionOrder?: number;
-  testimonialsSectionLimit?: number;
-  testimonialsTemplates?: string[];
-  newsletterHeading?: string;
-  newsletterDescription?: string;
-  newsletterButtonText?: string;
-  popularTemplates?: string[];
+export interface HomepageSettings {
+  heroHeading: string;
+  heroSubheading: string;
+  heroButtonText: string;
+  heroButtonUrl: string;
+  // Background images will be handled via media library later
+  featuredCategories: string[];
+  popularTemplates: string[];
+  newsletterHeading: string;
+  newsletterDescription: string;
+  newsletterButtonText: string;
+}
+
+const defaultHomepageSettings: HomepageSettings = {
+  heroHeading: "Create Stunning Invitations",
+  heroSubheading: "Beautiful digital invitations for your special moments",
+  heroButtonText: "Explore Templates",
+  heroButtonUrl: "/templates",
+  featuredCategories: [],
+  popularTemplates: [],
+  newsletterHeading: "Stay Updated",
+  newsletterDescription: "Subscribe to our newsletter for the latest templates.",
+  newsletterButtonText: "Subscribe",
 };
 
-export { getHomepageSettings, updateHomepageSettings };
-
-// --- CMS Pages ---
-export interface CmsPage {
-  id: string;
-  title: string;
-  slug: string;
-  content: string;
-  status: string;
-  createdAt: Date;
-  updatedAt: Date;
-  internalName?: string;
-  metaTitle?: string;
-  metaDescription?: string;
-  blocks?: any[];
-  schemaType?: string;
-  seoSchema?: string;
-  isProtected?: boolean;
-  pageType?: string;
-  shortDescription?: string;
-  description?: string;
-  featuredImage?: string;
-  bannerImage?: string;
-  thumbnail?: string;
-  breadcrumbTitle?: string;
-  navigationLabel?: string;
-  pageOrder?: number;
-  focusKeyword?: string;
-  keywords?: string;
-  secondaryKeywords?: string;
-  canonicalUrl?: string;
-  robots?: string;
-  language?: string;
-  region?: string;
-  sitemapPriority?: string;
-  sitemapFrequency?: string;
-  xmlSitemapEnabled?: boolean;
-  ogTitle?: string;
-  ogDescription?: string;
-  ogImage?: string;
-  seoTitle?: string;
-  seoDescription?: string;
-  seoKeywords?: string;
-  twitterCard?: string;
-  twitterTitle?: string;
-  twitterDescription?: string;
-  twitterImage?: string;
-  author?: string;
-  approver?: string;
-  deviceRestriction?: string;
-  gaId?: string;
-  gtmId?: string;
-  fbPixelId?: string;
-  customCss?: string;
-  customJs?: string;
-  passwordProtected?: boolean;
-  pagePassword?: string;
-  systemRoute?: string;
-  showHeader?: boolean;
-  showFooter?: boolean;
-  showInSitemap?: boolean;
-  indexing?: boolean;
-  requireLogin?: boolean;
-  showInMenu?: boolean;
-  showInSearch?: boolean;
+export async function getHomepageSettings(): Promise<HomepageSettings> {
+  try {
+    const docRef = doc(db, SETTINGS_COLLECTION, "homepageSettings");
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+      return { ...defaultHomepageSettings, ...(docSnap.data() as Partial<HomepageSettings>) };
+    }
+    return defaultHomepageSettings;
+  } catch (error) {
+    console.error("Error fetching homepage settings:", error);
+    return defaultHomepageSettings;
+  }
 }
 
-export type CmsPageStatus = "draft" | "published" | "archived";
-export type CmsPageType = "custom" | "homepage" | "about" | "contact" | "blog" | "system";
-
-export interface CmsPageRevision {
-  id: string;
-  note?: string;
-  editorName?: string;
-  savedAt?: Date | { toDate(): Date };
-  content?: string;
-  blocks?: any[];
-}
-
-export type CmsBlockType = "hero" | "features" | "faq" | "rich-text" | "dynamic-trending" | "dynamic-categories";
-
-export interface CmsBlock {
-  id: string;
-  type: CmsBlockType;
-  order: number;
-  visibility: "all" | "desktop" | "mobile";
-  settings?: Record<string, any>;
-  content?: string;
-  items?: any[];
-}
-
-export {
-  getCmsPageBySlug,
-  getAllPages,
-  createPage,
-} from "@/lib/api";
-
-// Add missing CMS functions that client components expect
-export async function getPageBySlug(slug: string) {
-  return getCmsPageBySlug(slug);
-}
-
-export async function getPageById(id: string) {
-  return getCmsPageById(id);
-}
-
-export async function updatePage(id: string, data: any) {
-  return fetchJSON(`/api/cms/pages/${id}`, {
-    method: "PUT",
-    body: JSON.stringify(data),
-  });
-}
-
-export async function saveRevision(pageId: string, content: string, blocks: any[], editorName: string, note: string) {
-  return fetchJSON(`/api/cms/pages/${pageId}/revisions`, {
-    method: "POST",
-    body: JSON.stringify({ content, blocks, editorName, note }),
-  });
-}
-
-export async function getRevisions(pageId: string) {
-  return fetchJSON(`/api/cms/pages/${pageId}/revisions`);
-}
-
-export async function deletePage(id: string) {
-  return fetchJSON(`/api/cms/pages/${id}`, { method: "DELETE" });
-}
-
-export async function publishPage(id: string) {
-  return fetchJSON(`/api/cms/pages/${id}/publish`, { method: "POST" });
-}
-
-export async function unpublishPage(id: string) {
-  return fetchJSON(`/api/cms/pages/${id}/unpublish`, { method: "POST" });
-}
-
-export async function duplicatePage(id: string) {
-  return fetchJSON(`/api/cms/pages/${id}/duplicate`, { method: "POST" });
-}
-
-export async function seedDefaultPages() {
-  return fetchJSON("/api/cms/pages/seed", { method: "POST" });
-}
-
-// --- Blog ---
-export interface BlogArticle {
-  id: string;
-  title: string;
-  slug: string;
-  excerpt?: string;
-  content: string;
-  featuredImage?: string;
-  author?: string;
-  category?: string;
-  status: string;
-  createdAt: Date;
-  updatedAt: Date;
-  metaTitle?: string;
-  metaDescription?: string;
-  seoSchema?: string;
-  tags?: string[];
-  readingTime?: string;
-  isFeatured?: boolean;
-  seoTitle?: string;
-  seoDescription?: string;
-  seoKeywords?: string;
-  ogImage?: string;
-  canonicalUrl?: string;
-  robots?: string;
-  schemaType?: string;
-}
-
-export { getAllBlogs, getBlogBySlug, createBlog } from "@/lib/api";
-
-export async function updateBlog(id: string, data: Partial<BlogArticle>) {
-  return fetchJSON(`/api/cms/blogs/${id}`, {
-    method: "PUT",
-    body: JSON.stringify(data),
-  });
-}
-
-export async function deleteBlog(id: string) {
-  return fetchJSON(`/api/cms/blogs/${id}`, { method: "DELETE" });
+export async function updateHomepageSettings(settings: Partial<HomepageSettings>): Promise<void> {
+  try {
+    const docRef = doc(db, SETTINGS_COLLECTION, "homepageSettings");
+    await setDoc(docRef, settings, { merge: true });
+  } catch (error) {
+    console.error("Error updating homepage settings:", error);
+    throw error;
+  }
 }

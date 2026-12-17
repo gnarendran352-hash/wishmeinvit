@@ -61,7 +61,7 @@ export interface PurchaseRecord {
   paymentMethod: "demo_cashfree" | "cashfree_test" | "cashfree_live";
   isDemo:        boolean;
   cfOrderId:     string;
-  purchasedAt:   unknown; // Timestamp
+  purchasedAt:   unknown; // Firestore Timestamp
   createdAt:     unknown;
 }
 
@@ -75,16 +75,23 @@ export async function checkTemplatePurchased(
   templateId: string
 ): Promise<boolean> {
   try {
-    const res = await fetch("/api/purchases/check", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, templateId }),
-    });
+    const { getDoc, doc, collection, getDocs, query, where } =
+      await import("firebase/firestore");
+    const { db } = await import("@/lib/firebase");
 
-    if (!res.ok) return false;
+    const purchaseDoc = await getDoc(
+      doc(db, "purchases", `${userId}_${templateId}`)
+    );
+    if (purchaseDoc.exists() && purchaseDoc.data()?.paid === true) return true;
 
-    const data = await res.json();
-    return data.purchase ? true : false;
+    const q = query(
+      collection(db, "orders"),
+      where("userId", "==", userId),
+      where("templateId", "==", templateId),
+      where("paymentStatus", "==", "PAID")
+    );
+    const snap = await getDocs(q);
+    return !snap.empty;
   } catch {
     return false;
   }
@@ -102,42 +109,43 @@ export async function createPurchaseRecord(
   currency: string,
   paymentMode: PaymentMode
 ): Promise<string> {
-  const paymentMethod =
-    paymentMode === "cashfree_live"
-      ? "cashfree_live"
-      : paymentMode === "cashfree_test"
-        ? "cashfree_test"
-        : "demo_cashfree";
+  const { doc, setDoc, serverTimestamp } = await import("firebase/firestore");
+  const { db } = await import("@/lib/firebase");
 
-  const res = await fetch("/api/purchases", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      userId,
-      templateId,
-      amount,
-      currency,
-      paymentMethod,
-      isDemo: paymentMode === "demo",
-      cfOrderId:
-        paymentMode === "demo"
-          ? `demo_cf_${Date.now()}`
-          : `cf_${Date.now()}`,
-      orderNumber: `WMI_${Date.now()}_${Math.random()
-        .toString(36)
-        .slice(2, 7)
-        .toUpperCase()}`,
-      downloadCount: 0,
-    }),
-  });
+  const orderId = `WMI_${Date.now()}_${Math.random()
+    .toString(36)
+    .slice(2, 7)
+    .toUpperCase()}`;
 
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `HTTP ${res.status}`);
-  }
+  const purchaseData: PurchaseRecord = {
+    orderId,
+    userId,
+    templateId,
+    amount,
+    currency,
+    paid: true,
+    paymentStatus: "PAID",
+    paymentMethod:
+      paymentMode === "cashfree_live"
+        ? "cashfree_live"
+        : paymentMode === "cashfree_test"
+          ? "cashfree_test"
+          : "demo_cashfree",
+    isDemo: paymentMode === "demo",
+    cfOrderId:
+      paymentMode === "demo"
+        ? `demo_cf_${Date.now()}`
+        : `cf_${Date.now()}`,
+    purchasedAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+  };
 
-  const data = await res.json();
-  return data.order?.orderNumber ?? `WMI_${Date.now()}`;
+  await Promise.all([
+    setDoc(doc(db, "purchases", `${userId}_${templateId}`), purchaseData),
+    setDoc(doc(db, "orders", orderId), purchaseData),
+  ]);
+
+  return orderId;
 }
 
 /* ─────────────────────────────────────────────────────────────

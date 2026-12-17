@@ -2,9 +2,7 @@
    WEDDINGCRAFT - ADMIN & ANALYTICS TYPES
    ======================================== */
 
-import type { InvitationMetadata } from "./types";
-
-// Removed Firebase Timestamp for Prisma compatibility
+import type { Timestamp } from "firebase/firestore";
 
 // ── Template Status ──
 export type TemplateStatus = "draft" | "published" | "hidden" | "archived";
@@ -31,7 +29,7 @@ export interface FirestoreElement {
   sortOrder: number;
   isVisible: boolean;
   isPremium?: boolean;
-  createdAt: Date | null;
+  createdAt: Timestamp | null;
 }
 
 
@@ -39,12 +37,6 @@ export interface FirestoreElement {
 export interface FirestoreTemplate {
   id?: string;
   name: string;
-  title?: string;
-  thumbnailUrl?: string;
-  previewUrl?: string;
-  slug?: string;
-  description?: string;
-  templateJson?: string;
   category: string;         // slug reference to categories collection
   canvasJSON: string;       // full canvas JSON
   thumbnailBase64: string;  // compressed base64 preview
@@ -52,14 +44,13 @@ export interface FirestoreTemplate {
   canvasHeight: number;
   status: TemplateStatus;
   isPremium: boolean;
-  showBranding?: boolean;
   price: number;
   currency: string;
   tags: string[];
   usageCount: number;
   viewCount: number;
-  createdAt: Date | null;
-  updatedAt: Date | null;
+  createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
 }
 
 // ── Firestore Category Document ──
@@ -70,51 +61,7 @@ export interface FirestoreCategory {
   icon: string;
   isVisible: boolean;
   sortOrder: number;
-  createdAt: Date | null;
-}
-
-// ── Invitation Document ──
-export interface FirestoreInvitation {
-  templateId: string;
-  canvasJson: string;
-  canvasWidth: number;
-  canvasHeight: number;
-  previewData: string;
-  metadata: InvitationMetadata;
-  invitationUrl: string;
-  createdAt: Date | null;
-  updatedAt: Date | null;
-  watermarked?: boolean;
-  isPremium?: boolean;
-}
-
-export interface WebsiteTemplate {
-  id?: string;
-  name: string;
-  title?: string;
-  thumbnailUrl?: string;
-  previewUrl?: string;
-  slug?: string;
-  description?: string;
-  templateJson?: string;
-  category: string;
-  canvasJSON: string;
-  thumbnailBase64: string;
-  canvasWidth: number;
-  canvasHeight: number;
-  status: TemplateStatus;
-  isPremium: boolean;
-  showBranding?: boolean;
-  price: number;
-  currency: string;
-  tags: string[];
-  usageCount: number;
-  viewCount: number;
-  createdAt: Date | null;
-  updatedAt: Date | null;
-  preview_url?: string;
-  created_at?: string;
-  template_url?: string;
+  createdAt: Timestamp | null;
 }
 
 // ── Analytics Event Types ──
@@ -139,7 +86,7 @@ export interface AnalyticsEvent {
   eventType: AnalyticsEventType;
   templateId?: string;
   invitationId?: string;
-  timestamp: Date | null;
+  timestamp: Timestamp | null;
   deviceType: string;
   browser: string;
   userAgent: string;
@@ -164,7 +111,7 @@ export interface AdminLog {
   action: AdminAction;
   targetId: string;
   targetName?: string;
-  timestamp: Date | null;
+  timestamp: Timestamp | null;
   details?: Record<string, string | number | boolean>;
 }
 

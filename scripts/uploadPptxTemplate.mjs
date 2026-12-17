@@ -16,7 +16,7 @@ const TARGET_W   = 1500;
 const TARGET_H   = 2100;
 const EMU_PER_PX = 9525; // 1 inch = 914400 EMU = 96px → EMU_PER_PX = 9525
 const MAX_PX     = 180;  // max image dimension after compression (targets ~500KB total JSON)
-const PROJECT_ID = 'wish-me-invites';
+const PROJECT_ID = 'wedding-i';
 const REFRESH_TOKEN = process.env.GOOGLE_REFRESH_TOKEN ?? '';
 const CLIENT_ID     = process.env.GOOGLE_CLIENT_ID ?? '';
 const CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET ?? '';
@@ -397,8 +397,8 @@ async function main() {
   if (writeResp.ok) {
     console.log('\n✅ Template created successfully!');
     console.log(`Template ID: ${templateId}`);
-    console.log(`Editor URL: https://wish-me-invites.web.app/editor/${templateId}`);
-    console.log(`Admin URL: https://wish-me-invites.web.app/admin/templates`);
+    console.log(`Editor URL: https://wedding-i.web.app/editor/${templateId}`);
+    console.log(`Admin URL: https://wedding-i.web.app/admin/templates`);
   } else {
     console.error('❌ Firestore write failed:', JSON.stringify(writeJson, null, 2));
   }

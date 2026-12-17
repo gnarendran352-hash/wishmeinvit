@@ -373,7 +373,7 @@ export default function RSVPPage() {
           >
             <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse shrink-0" />
             <span className="flex-1 text-sm text-gray-600 font-mono truncate">
-               wish-me-invites.web.app/card/
+              wedding-i.web.app/card/
               <span className="text-pink-500 font-semibold">[your-id]</span>
             </span>
             <button className="shrink-0 bg-pink-50 hover:bg-pink-100 border border-pink-200 text-pink-500 p-2 rounded-full transition-colors">

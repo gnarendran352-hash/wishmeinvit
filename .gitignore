@@ -44,23 +44,3 @@ yarn-error.log*
 next-env.d.ts
 
 .vercel
-
-# Additional safe rules
-firebase-service-account.json
-serviceAccountKey.json
-supabase/
-storage/
-uploads/
-exports/
-temp/
-backups/
-*.sqlite
-*.db
-Thumbs.db
-.vscode/settings.json
-
-
-# Ignore copied next assets for Hostinger deployment
-/_next
-
-/src/generated/prisma

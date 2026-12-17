@@ -1,12 +1,12 @@
 "use client";
 /**
  * Dynamic CMS Page — Client Component
- * Fetches page data via the API on the client at runtime.
+ * Fetches page data from Firestore on the client at runtime.
  * Header/footer links pulled from siteConfig (Menu Manager).
  */
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
-import { getCmsPageBySlug, incrementPageViewCount, getSiteConfig, DEFAULT_SITE_CONFIG } from "@/lib/api";
+import { getCmsPageBySlug, incrementPageViewCount, getSiteConfig, DEFAULT_SITE_CONFIG } from "@/lib/firestore";
 import BlockRenderer from "@/components/cms/BlockRenderer";
 import type { CmsPage, SiteConfig } from "@/lib/types";
 import Link from "next/link";

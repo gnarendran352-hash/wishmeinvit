@@ -2,8 +2,6 @@
 import React, { useEffect, useRef } from "react";
 import * as fabric from "fabric";
 import { loadGoogleFont } from "@/lib/fonts";
-import { FONT_CATEGORIES } from "@/lib/fonts";
-import { injectBrandingLayer } from "@/lib/branding";
 
 interface StaticCanvasPreviewProps {
   canvasJSON: any;
@@ -55,35 +53,19 @@ export default function StaticCanvasPreview({ canvasJSON }: StaticCanvasPreviewP
       });
     }
 
-    let isDisposed = false;
-
     Promise.all(fontPromises).then(() => {
-      if (isDisposed) return;
-      
-      // Ensure preview also shows the branding exactly as the editor and export do.
-      // We assume template metadata (isPremium, showBranding) would be passed or we apply branding by default.
-      // Since StaticCanvasPreview might not have these props, we'll try to extract them if they were bundled in JSON,
-      // otherwise it defaults to branding = true if not explicitly premium.
-      const isPremium = (parsed as any).isPremium === true || (parsed as any).type === "premium";
-      const showBranding = (parsed as any).showBranding;
-      const brandedJSON = injectBrandingLayer(parsed, isPremium, showBranding);
-      
-      canvas.loadFromJSON(brandedJSON).then(() => {
-        if (isDisposed) return;
+      canvas.loadFromJSON(parsed).then(() => {
         // Fabric overrides width/height when loading from JSON, we MUST enforce the scaled dimensions
         canvas.setDimensions({ width: targetW, height: targetH });
         canvas.setZoom(scale);
         if (parsed.background) canvas.backgroundColor = parsed.background;
         
         // Wait a tiny bit for custom fonts/images to apply before final render
-        setTimeout(() => {
-          if (!isDisposed) canvas.renderAll();
-        }, 100);
+        setTimeout(() => canvas.renderAll(), 100);
       }).catch(err => console.error("Failed to render canvas JSON:", err));
     });
 
     return () => {
-      isDisposed = true;
       canvas.dispose();
       fabricRef.current = null;
     };

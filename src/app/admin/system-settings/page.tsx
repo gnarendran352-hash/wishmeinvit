@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { getSystemSettings, updateSystemSettings, SystemSettings } from "@/lib/api";
+import { getSystemSettings, updateSystemSettings, SystemSettings } from "@/lib/cmsService";
 import { Settings as SettingsIcon, Save, Loader2, AlertCircle } from "lucide-react";
 import { AdminSidebar } from "../AdminDashboard";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 
 export default function SystemSettingsAdminPage() {
   const [settings, setSettings] = useState<SystemSettings>({
@@ -27,27 +29,15 @@ export default function SystemSettingsAdminPage() {
   const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => {
-    let cancelled = false;
-    async function check() {
-      try {
-        const res = await fetch("/api/auth/login", { method: "GET", headers: { "Content-Type": "application/json" } });
-        const data = await res.json().catch(() => ({ user: null }));
-        if (!cancelled) {
-          if (!res.ok || !data?.user) {
-            window.location.href = "/admin/login";
-            return;
-          }
-          setAuthed(true);
-          setAuthLoading(false);
-        }
-      } catch {
-        if (!cancelled) {
-          window.location.href = "/admin/login";
-        }
+    const unsub = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        setAuthed(true);
+      } else {
+        window.location.href = "/admin/login";
       }
-    }
-    check();
-    return () => { cancelled = true; };
+      setAuthLoading(false);
+    });
+    return () => unsub();
   }, []);
 
   useEffect(() => {

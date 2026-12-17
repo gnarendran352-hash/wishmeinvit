@@ -11,12 +11,13 @@ import {
   FileSpreadsheet, Plus, Download, Link2, ClipboardPaste,
   CheckCircle, XCircle, Clock, Zap, RefreshCw, Info,
 } from "lucide-react";
-import { getInvitationFromFirebase, trackEvent } from "@/lib/api";
-import type { FirestoreInvitation } from "@/lib/adminTypes";
+import { getInvitationFromFirebase } from "@/lib/firestore";
+import type { FirestoreInvitation } from "@/lib/firestore";
 import { parseCSV, formatMessage, generateWhatsAppLink, generateSampleCSV } from "@/lib/whatsapp";
 import { DEFAULT_MESSAGE_TEMPLATE } from "@/lib/types";
 import type { Guest, MessageTemplate } from "@/lib/types";
 import { v4 as uuidv4 } from "uuid";
+import { trackEvent } from "@/lib/adminFirestore";
 
 
 /* ── helpers ── */

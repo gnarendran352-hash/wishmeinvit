@@ -6,9 +6,9 @@ import { initializeApp } from "firebase/app";
 import { getFirestore, doc, getDoc, collection, getDocs, query, where, limit } from "firebase/firestore";
 
 const firebaseConfig = {
-  projectId:         "wish-me-invites",
+  projectId:         "wedding-i",
   apiKey:            "AIzaSyDXi18niJ3Y22K4d5meTHfNGiw7eKVULMs",
-  authDomain:        "wish-me-invites.firebaseapp.com",
+  authDomain:        "wedding-i.firebaseapp.com",
 };
 
 const app = initializeApp(firebaseConfig);

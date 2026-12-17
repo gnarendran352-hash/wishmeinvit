@@ -22,21 +22,14 @@ function createTemplate(
   textColor: string,
   fontFamily: string,
   scriptFont: string,
-  _legacyPropertyId?: string | {
-    hasCross?: boolean;
-    hasTemple?: boolean;
-    hasMoon?: boolean;
-    darkTheme?: boolean;
-  },
   options?: {
     hasCross?: boolean;
     hasTemple?: boolean;
     hasMoon?: boolean;
     darkTheme?: boolean;
-  },
+  }
 ): WeddingTemplate {
-  const opts = typeof _legacyPropertyId === "object" ? _legacyPropertyId : options;
-  const isDark = opts?.darkTheme || false;
+  const isDark = options?.darkTheme || false;
   const mainTextColor = isDark ? "#FFFFFF" : textColor;
   const subTextColor  = isDark ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.6)";
 
@@ -75,21 +68,21 @@ function createTemplate(
   });
 
   // Religious / Cultural symbol at top
-  if (opts?.hasCross) {
+  if (options?.hasCross) {
     objects.push({
       type: "textbox", name: "religiousSymbol",
       text: "✝", left: 681, top: 109, width: 139,
       fontSize: 83, fontFamily: "serif", fill: accentColor,
       textAlign: "center", selectable: true,
     });
-  } else if (opts?.hasTemple) {
+  } else if (options?.hasTemple) {
     objects.push({
       type: "textbox", name: "religiousSymbol",
       text: "🪷", left: 681, top: 109, width: 139,
       fontSize: 69, fontFamily: "serif", fill: accentColor,
       textAlign: "center", selectable: true,
     });
-  } else if (opts?.hasMoon) {
+  } else if (options?.hasMoon) {
     objects.push({
       type: "textbox", name: "religiousSymbol",
       text: "☪", left: 681, top: 109, width: 139,
@@ -324,109 +317,109 @@ export const TEMPLATES: WeddingTemplate[] = [
   createTemplate(
     "wedding-elegant-cream", "Elegant Cream", "wedding",
     ["elegant", "cream", "classic", "minimal"],
-    "#FFFEF5", "#B76E79", "#2C2C2C", "Cormorant Garamond", "Great Vibes", "WMI-WI-001"
-    ),
+    "#FFFEF5", "#B76E79", "#2C2C2C", "Cormorant Garamond", "Great Vibes"
+  ),
   createTemplate(
     "wedding-royal-gold", "Royal Gold", "wedding",
     ["royal", "gold", "luxury", "premium"],
-    "#FFFFF0", "#D4AF37", "#1a1a2e", "Playfair Display", "Great Vibes", "WMI-WI-002"
-    ),
+    "#FFFFF0", "#D4AF37", "#1a1a2e", "Playfair Display", "Great Vibes"
+  ),
   createTemplate(
     "wedding-midnight-elegance", "Midnight Elegance", "wedding",
     ["dark", "elegant", "navy", "premium"],
-    "#0D1B2A", "#D4AF37", "#FFFFFF", "Playfair Display", "Great Vibes", "WMI-WI-001",
-      { darkTheme: true }
+    "#0D1B2A", "#D4AF37", "#FFFFFF", "Playfair Display", "Great Vibes",
+    { darkTheme: true }
   ),
   createTemplate(
     "wedding-blush-rose", "Blush Rose", "wedding",
     ["blush", "rose", "pink", "romantic"],
-    "#FFF0F3", "#B76E79", "#4A2C2C", "Cormorant Garamond", "Great Vibes", "WMI-WI-003"
-    ),
+    "#FFF0F3", "#B76E79", "#4A2C2C", "Cormorant Garamond", "Great Vibes"
+  ),
   createTemplate(
     "wedding-sage-garden", "Sage Garden", "wedding",
     ["sage", "green", "garden", "natural"],
-    "#F0F5EC", "#6B8E4E", "#2C3E2C", "Cormorant Garamond", "Great Vibes", "WMI-WI-004"
-    ),
+    "#F0F5EC", "#6B8E4E", "#2C3E2C", "Cormorant Garamond", "Great Vibes"
+  ),
 
   // RECEPTION TEMPLATES
   createTemplate(
     "reception-golden-night", "Golden Night Reception", "reception",
     ["golden", "night", "dark", "celebration"],
-    "#1A1A2E", "#D4AF37", "#FFFFFF", "Playfair Display", "Great Vibes", "WMI-WI-002",
-      { darkTheme: true }
+    "#1A1A2E", "#D4AF37", "#FFFFFF", "Playfair Display", "Great Vibes",
+    { darkTheme: true }
   ),
   createTemplate(
     "reception-champagne", "Champagne Reception", "reception",
     ["champagne", "warm", "elegant"],
-    "#F7E7CE", "#B8860B", "#3E2723", "Playfair Display", "Great Vibes", "WMI-WI-005"
-    ),
+    "#F7E7CE", "#B8860B", "#3E2723", "Playfair Display", "Great Vibes"
+  ),
 
   // ENGAGEMENT TEMPLATES
   createTemplate(
     "engagement-romantic-rose", "Romantic Rose Engagement", "engagement",
     ["romantic", "rose", "love", "engagement"],
-    "#FFF5F5", "#E85D75", "#4A2C2C", "Cormorant Garamond", "Great Vibes", "WMI-RI-001"
-    ),
+    "#FFF5F5", "#E85D75", "#4A2C2C", "Cormorant Garamond", "Great Vibes"
+  ),
   createTemplate(
     "engagement-modern-gold", "Modern Gold Engagement", "engagement",
     ["modern", "gold", "engagement", "minimal"],
-    "#FFFFFF", "#C5A55A", "#1a1a2e", "Inter", "Great Vibes", "WMI-RI-002"
-    ),
+    "#FFFFFF", "#C5A55A", "#1a1a2e", "Inter", "Great Vibes"
+  ),
 
   // CHRISTIAN WEDDING TEMPLATES
   createTemplate(
     "christian-classic-cross", "Classic Cross", "christian",
     ["christian", "cross", "classic", "church"],
-    "#FFFFF8", "#722F37", "#2C1810", "Playfair Display", "Great Vibes", "WMI-WI-003",
-      { hasCross: true }
+    "#FFFFF8", "#722F37", "#2C1810", "Playfair Display", "Great Vibes",
+    { hasCross: true }
   ),
   createTemplate(
     "christian-holy-elegance", "Holy Elegance", "christian",
     ["christian", "holy", "elegant", "burgundy"],
-    "#FFF8F0", "#8B3A43", "#3E1E1E", "Cormorant Garamond", "Great Vibes", "WMI-WI-004",
-      { hasCross: true }
+    "#FFF8F0", "#8B3A43", "#3E1E1E", "Cormorant Garamond", "Great Vibes",
+    { hasCross: true }
   ),
   createTemplate(
     "christian-royal-burgundy", "Royal Burgundy", "christian",
     ["christian", "royal", "burgundy", "dark"],
-    "#2C0E15", "#D4AF37", "#FFFFFF", "Playfair Display", "Great Vibes", "WMI-WI-005",
-      { hasCross: true, darkTheme: true }
+    "#2C0E15", "#D4AF37", "#FFFFFF", "Playfair Display", "Great Vibes",
+    { hasCross: true, darkTheme: true }
   ),
 
   // TAMIL WEDDING TEMPLATES
   createTemplate(
     "tamil-traditional-gold", "Traditional Gold Tamil", "tamil",
     ["tamil", "traditional", "gold", "temple"],
-    "#FFF8E7", "#D4AF37", "#3E2723", "Playfair Display", "Great Vibes", "WMI-RI-001",
-      { hasTemple: true }
+    "#FFF8E7", "#D4AF37", "#3E2723", "Playfair Display", "Great Vibes",
+    { hasTemple: true }
   ),
   createTemplate(
     "tamil-modern-lotus", "Modern Lotus", "tamil",
     ["tamil", "modern", "lotus", "elegant"],
-    "#FFFFF0", "#B76E79", "#2C2C2C", "Cormorant Garamond", "Great Vibes", "WMI-RI-002",
-      { hasTemple: true }
+    "#FFFFF0", "#B76E79", "#2C2C2C", "Cormorant Garamond", "Great Vibes",
+    { hasTemple: true }
   ),
 
   // MUSLIM WEDDING TEMPLATES
   createTemplate(
     "muslim-elegant-green", "Elegant Green", "muslim",
     ["muslim", "green", "elegant", "crescent"],
-    "#F0FFF0", "#2E7D32", "#1B3E1B", "Playfair Display", "Great Vibes", "WMI-EI-001",
-      { hasMoon: true }
+    "#F0FFF0", "#2E7D32", "#1B3E1B", "Playfair Display", "Great Vibes",
+    { hasMoon: true }
   ),
   createTemplate(
     "muslim-royal-midnight", "Royal Midnight", "muslim",
     ["muslim", "royal", "dark", "gold"],
-    "#0A1628", "#D4AF37", "#FFFFFF", "Playfair Display", "Great Vibes", "WMI-EI-002",
-      { hasMoon: true, darkTheme: true }
+    "#0A1628", "#D4AF37", "#FFFFFF", "Playfair Display", "Great Vibes",
+    { hasMoon: true, darkTheme: true }
   ),
 
   // SAVE THE DATE
   createTemplate(
     "save-date-modern", "Modern Save The Date", "save-the-date",
     ["save-the-date", "modern", "minimal"],
-    "#FFFFFF", "#B76E79", "#1a1a2e", "Inter", "Great Vibes", "WMI-EI-001"
-    ),
+    "#FFFFFF", "#B76E79", "#1a1a2e", "Inter", "Great Vibes"
+  ),
 
   // MODERN TEMPLATES
   createTemplate(
@@ -445,8 +438,8 @@ export const TEMPLATES: WeddingTemplate[] = [
   createTemplate(
     "traditional-ornate-gold", "Ornate Gold Traditional", "traditional",
     ["traditional", "ornate", "gold", "classic"],
-    "#FFF8E1", "#B8860B", "#3E2723", "Playfair Display", "Great Vibes", "WMI-EI-002"
-    ),
+    "#FFF8E1", "#B8860B", "#3E2723", "Playfair Display", "Great Vibes"
+  ),
 ];
 
 // ========================================

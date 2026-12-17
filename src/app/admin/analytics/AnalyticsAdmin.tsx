@@ -1,5 +1,7 @@
 "use client";
 import React, { useEffect, useState, useCallback } from "react";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 import {
   Loader2, Eye, MessageSquare, QrCode, Download,
   TrendingUp, Activity, RefreshCw, Smartphone, Monitor, Info,
@@ -10,7 +12,7 @@ import {
 } from "recharts";
 import {
   getAllAnalyticsEvents, getTopTemplates, getDashboardStats,
-} from "@/lib/api";
+} from "@/lib/adminFirestore";
 import type { AnalyticsEvent } from "@/lib/adminTypes";
 import type { DashboardStats } from "@/lib/adminTypes";
 import { AdminSidebar } from "../AdminDashboard";
@@ -151,26 +153,11 @@ export default function AnalyticsAdmin() {
   const [periodView,  setPeriodView]  = useState<"week"|"month"|"year">("month");
 
   useEffect(() => {
-    let cancelled = false;
-    async function check() {
-      try {
-        const res = await fetch("/api/auth/login", { method: "GET", headers: { "Content-Type": "application/json" } });
-        const data = await res.json().catch(() => ({ user: null }));
-        if (!cancelled) {
-          if (!res.ok || !data?.user) {
-            window.location.href = "/admin/login";
-            return;
-          }
-          setAuthed(true); setAuthLoading(false);
-        }
-      } catch {
-        if (!cancelled) {
-          window.location.href = "/admin/login";
-        }
-      }
-    }
-    check();
-    return () => { cancelled = true; };
+    const unsub = onAuthStateChanged(auth, user => {
+      if (!user) { window.location.href = "/admin/login"; return; }
+      setAuthed(true); setAuthLoading(false);
+    });
+    return unsub;
   }, []);
 
   const load = useCallback(async () => {
@@ -567,7 +554,7 @@ export default function AnalyticsAdmin() {
                   <Activity className="w-4 h-4 text-zinc-400" />Recent Events ({displayed.length})
                 </h2>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  Every user interaction is logged here automatically. Stored in the analytics database.
+                  Every user interaction is logged here automatically. Stored in Firestore &quot;analytics&quot; collection.
                 </p>
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">

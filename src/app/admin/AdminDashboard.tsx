@@ -1,5 +1,7 @@
 "use client";
 import React, { useEffect, useState, useCallback } from "react";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -7,17 +9,16 @@ import {
   Eye, MessageSquare, QrCode, TrendingUp, Loader2, RefreshCw,
   Plus, Settings, Activity, Crown, Mail, ExternalLink,
   ChevronRight, Zap, Globe, Copy, Check, Layers, Menu, X,
-  Users, ArrowUpRight, ArrowDownRight, Sparkles, FileText, Navigation, ShieldAlert,
+  Users, ArrowUpRight, ArrowDownRight, Sparkles, FileText, Navigation,
 } from "lucide-react";
-import { getDashboardStats, getAdminLogs, getTopTemplates } from "@/lib/api";
+import { getDashboardStats, getAdminLogs, getTopTemplates } from "@/lib/adminFirestore";
 import type { DashboardStats, AdminLog } from "@/lib/adminTypes";
 
 /* ── Shared Nav ── */
 export const ADMIN_NAV = [
   { href: "/admin",              icon: <LayoutDashboard className="w-4.5 h-4.5" />, label: "Overview",      emoji: "📊" },
   { href: "/admin/templates",   icon: <FileImage className="w-4.5 h-4.5" />,       label: "Templates",     emoji: "🖼️" },
-  { href: "/admin/pages",       icon: <FileText className="w-4.5 h-4.5" />,        label: "Pages",         emoji: "?" },
-  { href: "/admin/blog",        icon: <FileText className="w-4.5 h-4.5" />,        label: "Blog Posts",    emoji: "?" },
+  { href: "/admin/pages",       icon: <FileText className="w-4.5 h-4.5" />,        label: "Pages",         emoji: "📄" },
   { href: "/admin/invitations", icon: <Mail className="w-4.5 h-4.5" />,            label: "Invitations",   emoji: "💌" },
   { href: "/admin/elements",    icon: <Layers className="w-4.5 h-4.5" />,          label: "Elements",      emoji: "✨" },
   { href: "/admin/categories",  icon: <Tag className="w-4.5 h-4.5" />,             label: "Categories",    emoji: "🏷️" },
@@ -26,9 +27,7 @@ export const ADMIN_NAV = [
   { href: "/admin/homepage-builder", icon: <Globe className="w-4.5 h-4.5" />,      label: "Homepage Builder", emoji: "🏠" },
   { href: "/admin/feature-toggles", icon: <Zap className="w-4.5 h-4.5" />,         label: "Feature Toggles", emoji: "⚡" },
   { href: "/admin/system-settings", icon: <Settings className="w-4.5 h-4.5" />,    label: "System Settings", emoji: "⚙️" },
-  { href: "/admin/transactions",      icon: <Activity className="w-4.5 h-4.5" />,    label: "Transactions",   emoji: "💰" },
   { href: "/admin/payment-settings", icon: <Settings className="w-4.5 h-4.5" />,   label: "Payment Settings", emoji: "💳" },
-  { href: "/admin/system-diagnostics", icon: <ShieldAlert className="w-4.5 h-4.5" />, label: "System Diagnostics", emoji: "🚨" },
 ];
 
 /* ── Shared Sidebar ── */
@@ -114,7 +113,7 @@ export function AdminSidebar({ active }: { active: string }) {
             <span className="flex-1">Public Site</span>
             <ExternalLink className="w-3 h-3 opacity-40" />
           </Link>
-          <button onClick={async () => { await fetch("/api/auth/login", { method: "DELETE" }); window.location.href = "/admin/login"; }}
+          <button onClick={() => { signOut(auth); window.location.href = "/admin/login"; }}
             className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-red-400 hover:text-red-600 hover:bg-red-50 transition-all text-sm font-semibold">
             <LogOut className="w-4 h-4" />
             <span>Sign Out</span>
@@ -210,27 +209,11 @@ export default function AdminDashboard() {
   const [copied,       setCopied]       = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    async function check() {
-      try {
-        const res = await fetch("/api/auth/login", { method: "GET", headers: { "Content-Type": "application/json" } });
-        const data = await res.json().catch(() => ({ user: null }));
-        if (!cancelled) {
-          if (!res.ok || !data?.user) {
-            window.location.href = "/admin/login";
-            return;
-          }
-          setAuthed(true);
-          setAuthLoading(false);
-        }
-      } catch {
-        if (!cancelled) {
-          window.location.href = "/admin/login";
-        }
-      }
-    }
-    check();
-    return () => { cancelled = true; };
+    const unsub = onAuthStateChanged(auth, user => {
+      if (!user) { window.location.href = "/admin/login"; return; }
+      setAuthed(true); setAuthLoading(false);
+    });
+    return unsub;
   }, []);
 
   const loadAll = useCallback(async () => {

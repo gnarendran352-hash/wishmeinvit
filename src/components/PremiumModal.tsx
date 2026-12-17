@@ -10,14 +10,13 @@ interface Props {
   onContinueFree: () => void;
   paymentGatewayEnabled?: boolean;
   onComingSoon?: () => void;
-  onPayNow?: () => void;
-  onPaymentSuccess?: () => void;
 }
 
-export default function PremiumModal({ isOpen, onClose, onContinueFree, paymentGatewayEnabled = true, onComingSoon, onPayNow, onPaymentSuccess }: Props) {
+export default function PremiumModal({ isOpen, onClose, onContinueFree, paymentGatewayEnabled = true, onComingSoon }: Props) {
   const { setExportMode } = usePremium();
+  const [showPayment, setShowPayment] = useState(false);
 
-  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
+  const [isSimulatingPayment, setIsSimulatingPayment] = useState(false);
 
   if (!isOpen) return null;
 
@@ -27,20 +26,17 @@ export default function PremiumModal({ isOpen, onClose, onContinueFree, paymentG
   };
 
   const handlePayNow = () => {
-    if (onPayNow) {
-      onPayNow();
-    }
-    // Show the payment simulation dialog
-    setShowPaymentDialog(true);
+    setIsSimulatingPayment(true);
+    setTimeout(() => {
+      setIsSimulatingPayment(false);
+      handlePaymentSuccess();
+    }, 3000);
   };
 
   const handlePaymentSuccess = () => {
-    setShowPaymentDialog(false);
-    if (onPaymentSuccess) {
-      onPaymentSuccess();
-    } else {
-      onClose();
-    }
+    setShowPayment(false);
+    setExportMode("premium");
+    onClose();
   };
 
   return (
@@ -113,20 +109,17 @@ export default function PremiumModal({ isOpen, onClose, onContinueFree, paymentG
 
               <button
                 onClick={handlePayNow}
-                className="w-full py-4 rounded-xl font-black text-white bg-gradient-to-r from-[#722F37] to-[#B76E79] shadow-lg shadow-[#722F37]/25 hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
+                disabled={isSimulatingPayment}
+                className="w-full py-4 rounded-xl font-black text-white bg-gradient-to-r from-[#722F37] to-[#B76E79] shadow-lg shadow-[#722F37]/25 hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:hover:translate-y-0"
               >
-                Pay Now
+                {isSimulatingPayment ? <><Loader2 className="w-5 h-5 animate-spin" /> Processing Payment...</> : "Pay Now"}
               </button>
             </div>
           </div>
         </div>
       </div>
-      
-      {/* Render the Payment Dialog */}
-      <PaymentDialog 
-        open={showPaymentDialog} 
-        onSuccess={handlePaymentSuccess} 
-      />
+
+      <PaymentDialog open={showPayment} onSuccess={handlePaymentSuccess} />
     </>
   );
 }

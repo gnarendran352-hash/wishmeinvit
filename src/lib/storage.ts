@@ -3,7 +3,7 @@
    Firebase Storage is not enabled.
    This file is a placeholder for future use.
    Currently the platform uses base64 encoding
-   inside the database.
+   inside Firestore documents.
    ======================================== */
 
 /** Check if a string is a base64 data URL */
@@ -52,6 +52,6 @@ export async function uploadElement(_file: File, _id: string): Promise<string> {
 }
 
 export async function uploadCanvasImages(canvasJsonString: string, _invitationId: string): Promise<string> {
-  // No-op: return as-is (base64 stays in the database)
+  // No-op: return as-is (base64 stays in Firestore)
   return canvasJsonString;
 }

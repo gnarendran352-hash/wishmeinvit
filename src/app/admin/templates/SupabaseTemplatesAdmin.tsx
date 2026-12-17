@@ -10,30 +10,29 @@ import Link from "next/link";
 import {
   Plus, Search, Globe, EyeOff, Trash2, Edit2, ExternalLink,
   AlertCircle, Check, X, Loader2, Tag, Calendar, LayoutGrid,
-  Upload, RefreshCw, Eye, Archive, Settings, Copy,
+  Upload, RefreshCw, Eye, Archive, Settings,
 } from "lucide-react";
 import {
-  getAllTemplatesAdmin, setTemplateStatus, deleteTemplate,
-  updateTemplate, createTemplate,
-} from "@/lib/api";
-import { deleteTemplateFiles } from "@/lib/storageClient";
-import type { WebsiteTemplate, TemplateStatus } from "@/lib/adminTypes";
+  getAllSupabaseTemplates, setSupabaseTemplateStatus, deleteSupabaseTemplate,
+  updateSupabaseTemplate,
+} from "@/lib/supabaseTemplates";
+import { deleteTemplateFiles } from "@/lib/supabaseStorage";
+import { supabase } from "@/lib/supabase";
+import type { SupabaseTemplate } from "@/lib/supabaseTemplates";
 import TemplateUploadModal from "./TemplateUploadModal";
 import { AdminSidebar } from "../AdminDashboard";
 
 /* ── Status badge styles ── */
-const STATUS_STYLE: Record<TemplateStatus, string> = {
-  draft:     "bg-amber-50  text-amber-700  border-amber-100",
+const STATUS_STYLE: Record<SupabaseTemplate["status"], string> = {
   published: "bg-emerald-50 text-emerald-700 border-emerald-100",
+  draft:     "bg-amber-50  text-amber-700  border-amber-100",
   hidden:    "bg-zinc-50   text-zinc-500   border-zinc-100",
-  archived:  "bg-rose-50   text-rose-700   border-rose-100",
 };
 
-const STATUS_ICON: Record<TemplateStatus, React.ReactNode> = {
-  draft:     <Edit2    className="w-3 h-3" />,
+const STATUS_ICON: Record<SupabaseTemplate["status"], React.ReactNode> = {
   published: <Globe    className="w-3 h-3" />,
+  draft:     <Edit2    className="w-3 h-3" />,
   hidden:    <EyeOff   className="w-3 h-3" />,
-  archived:  <Archive  className="w-3 h-3" />,
 };
 
 const CATEGORIES = [
@@ -50,34 +49,34 @@ function TemplateCard({
   onDelete,
   onEdit,
 }: {
-  template:       WebsiteTemplate;
-  onStatusChange: (id: string, s: TemplateStatus) => void;
+  template:       SupabaseTemplate;
+  onStatusChange: (id: string, s: SupabaseTemplate["status"]) => void;
   onDelete:       (id: string) => void;
-  onEdit:         (t: WebsiteTemplate) => void;
+  onEdit:         (t: SupabaseTemplate) => void;
 }) {
   const [deleting, setDeleting] = useState(false);
 
   const handleDelete = async () => {
     if (!confirm(`Delete "${template.name}"? This cannot be undone.`)) return;
     setDeleting(true);
-    if (template.id) await onDelete(template.id);
+    await onDelete(template.id);
     setDeleting(false);
   };
 
-  const nextStatus = (cur: TemplateStatus): TemplateStatus => {
+  const nextStatus = (cur: SupabaseTemplate["status"]): SupabaseTemplate["status"] => {
     if (cur === "draft")     return "published";
     if (cur === "published") return "hidden";
     return "draft";
   };
-  const nextLabel = (cur: TemplateStatus) =>
+  const nextLabel = (cur: SupabaseTemplate["status"]) =>
     cur === "draft" ? "Publish" : cur === "published" ? "Hide" : "Draft";
 
   return (
     <div className="group bg-white rounded-2xl border border-zinc-100 overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200">
       {/* Preview */}
       <div className="relative aspect-[9/16] bg-gradient-to-br from-zinc-100 to-zinc-200 overflow-hidden">
-        {(template.preview_url || template.thumbnailUrl || template.previewUrl) ? (
-          <img src={template.preview_url || template.thumbnailUrl || template.previewUrl} alt={template.name}
+        {template.preview_url ? (
+          <img src={template.preview_url} alt={template.name}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
         ) : (
           <div className="w-full h-full flex items-center justify-center">
@@ -112,17 +111,12 @@ function TemplateCard({
       {/* Info */}
       <div className="p-3">
         <p className="font-bold text-zinc-800 text-sm truncate">{template.name}</p>
-        <div className="flex items-center gap-1.5 mt-1.5 mb-1">
-          <span className="text-[10px] font-bold text-zinc-500 bg-zinc-100 px-1.5 py-0.5 rounded shadow-sm border border-zinc-200">
-            {template.id ? template.id.slice(0, 8) + "..." : "Draft"}
-          </span>
-        </div>
         <div className="flex items-center gap-1.5 mt-1">
           <Tag className="w-3 h-3 text-zinc-300" />
-          <span className="text-xs text-zinc-400">{typeof template.category === "string" ? template.category : (template.category as any)?.name ?? ""}</span>
+          <span className="text-xs text-zinc-400">{template.category}</span>
           <span className="text-zinc-200 mx-0.5">·</span>
           <Calendar className="w-3 h-3 text-zinc-300" />
-          <span className="text-xs text-zinc-400">{new Date((template as any).createdAt || (template as any).created_at || "").toLocaleDateString()}</span>
+          <span className="text-xs text-zinc-400">{new Date(template.created_at).toLocaleDateString()}</span>
         </div>
         {template.tags?.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-2">
@@ -133,7 +127,7 @@ function TemplateCard({
         )}
         {/* Status toggle */}
         <button
-          onClick={() => template.id && onStatusChange(template.id, nextStatus(template.status))}
+          onClick={() => onStatusChange(template.id, nextStatus(template.status))}
           className={`mt-2 w-full py-1.5 rounded-lg text-xs font-bold transition-colors border ${
             template.status === "draft"
               ? "bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-100"
@@ -152,7 +146,7 @@ function TemplateCard({
    EDIT MODAL
 ═══════════════════════════════════════════════════ */
 function EditModal({ template, onSave, onClose }: {
-  template: WebsiteTemplate;
+  template: SupabaseTemplate;
   onSave:   (id: string, name: string, category: string, tags: string[]) => Promise<void>;
   onClose:  () => void;
 }) {
@@ -168,8 +162,7 @@ function EditModal({ template, onSave, onClose }: {
 
   const handleSave = async () => {
     setSaving(true);
-    if (!template.id) { setSaving(false); return; }
-    await onSave(template.id, name, category, tags.split(",").map((t: string) => t.trim()).filter(Boolean));
+    await onSave(template.id, name, category, tags.split(",").map(t => t.trim()).filter(Boolean));
     setSaving(false);
     onClose();
   };
@@ -216,14 +209,14 @@ function EditModal({ template, onSave, onClose }: {
    MAIN PAGE
 ═══════════════════════════════════════════════════ */
 export default function SupabaseTemplatesAdmin({ tabBar }: { tabBar?: React.ReactNode }) {
-  const [templates,   setTemplates]   = useState<WebsiteTemplate[]>([]);
+  const [templates,   setTemplates]   = useState<SupabaseTemplate[]>([]);
   const [loading,     setLoading]     = useState(true);
   const [error,       setError]       = useState<string | null>(null);
   const [search,      setSearch]      = useState("");
   const [category,    setCategory]    = useState("All");
-  const [statusFilter,setStatusFilter]=     useState<"all" | TemplateStatus>("all");
+  const [statusFilter,setStatusFilter]= useState<"all" | SupabaseTemplate["status"]>("all");
   const [uploadOpen,  setUploadOpen]  = useState(false);
-  const [editTarget,  setEditTarget]  = useState<WebsiteTemplate | null>(null);
+  const [editTarget,  setEditTarget]  = useState<SupabaseTemplate | null>(null);
   const [refreshing,  setRefreshing]  = useState(false);
   const [toast,       setToast]       = useState<string | null>(null);
 
@@ -232,28 +225,36 @@ export default function SupabaseTemplatesAdmin({ tabBar }: { tabBar?: React.Reac
     setTimeout(() => setToast(null), 3000);
   };
 
-   const load = async (showLoader = true) => {
-     if (showLoader) setLoading(true);
-     else setRefreshing(true);
-     setError(null);
-     try {
-       const data = await getAllTemplatesAdmin(statusFilter === "all" ? undefined : statusFilter);
-       setTemplates(data);
-     } catch (e) {
-       const msg = e instanceof Error ? e.message : "Failed to load templates.";
-       setError(msg);
-       console.error("Template load error:", e);
-     } finally {
-       setLoading(false);
-       setRefreshing(false);
-     }
-   };
+  const load = async (showLoader = true) => {
+    if (showLoader) setLoading(true);
+    else setRefreshing(true);
+    setError(null);
+    try {
+      const data = await getAllSupabaseTemplates();
+      setTemplates(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load templates. Check Supabase credentials.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     load();
 
-    const interval = setInterval(() => load(false), 30000);
+    // ── Supabase Realtime: push update to ALL open admin sessions instantly ──
+    // Fires whenever any admin INSERTs, UPDATEs, or DELETEs a template row.
+    const channel = supabase
+      .channel("admin-templates-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "templates" },
+        () => { load(false); }   // silent background refresh
+      )
+      .subscribe();
 
+    // ── Tab visibility: refresh when user switches back to this tab ──
     const onVisibility = () => {
       if (document.visibilityState === "visible") load(false);
     };
@@ -261,30 +262,28 @@ export default function SupabaseTemplatesAdmin({ tabBar }: { tabBar?: React.Reac
     window.addEventListener("focus", () => load(false));
 
     return () => {
-      clearInterval(interval);
+      supabase.removeChannel(channel);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 
   const filtered = useMemo(() => templates.filter(t => {
     const q = search.toLowerCase();
-    const name = (t.name || t.title || "").toLowerCase();
-    const cat = (t.category || "").toLowerCase();
-    const matchesSearch = !q || name.includes(q) || cat.includes(q) || t.tags?.some(tag => (tag || "").toLowerCase().includes(q));
+    const matchesSearch = !q || t.name.toLowerCase().includes(q) || t.category.toLowerCase().includes(q) || t.tags?.some(tag => tag.toLowerCase().includes(q));
     const matchesCat    = category === "All" || t.category === category;
     const matchesStatus = statusFilter === "all" || t.status === statusFilter;
     return matchesSearch && matchesCat && matchesStatus;
   }), [templates, search, category, statusFilter]);
 
-  const handleStatusChange = async (id: string, status: TemplateStatus) => {
-    await setTemplateStatus(id, status);
+  const handleStatusChange = async (id: string, status: SupabaseTemplate["status"]) => {
+    await setSupabaseTemplateStatus(id, status);
     setTemplates(ts => ts.map(t => t.id === id ? { ...t, status } : t));
     showToast(`Status changed to ${status}`);
   };
 
   const handleDelete = async (id: string) => {
     await Promise.all([
-      deleteTemplate(id),
+      deleteSupabaseTemplate(id),
       deleteTemplateFiles(id),
     ]);
     setTemplates(ts => ts.filter(t => t.id !== id));
@@ -292,7 +291,7 @@ export default function SupabaseTemplatesAdmin({ tabBar }: { tabBar?: React.Reac
   };
 
   const handleEdit = async (id: string, name: string, category: string, tags: string[]) => {
-    await updateTemplate(id, { name, category, tags });
+    await updateSupabaseTemplate(id, { name, category, tags });
     setTemplates(ts => ts.map(t => t.id === id ? { ...t, name, category, tags } : t));
     showToast("Template updated");
   };

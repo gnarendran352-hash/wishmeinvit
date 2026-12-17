@@ -14,7 +14,6 @@ export interface WeddingTemplate {
   canvasJSON: FabricCanvasJSON;
   createdAt: string;
   isPremium?: boolean;
-  showBranding?: boolean;
   price?: number;
   currency?: string;
 }
@@ -242,10 +241,10 @@ export interface CmsPage {
   canonicalUrl:   string;
   robots:         string;
   viewCount:      number;
-  createdAt:      Date | null;
-  updatedAt:      Date | null;
-  publishedAt:    Date | null;
-  deletedAt:      Date | null;
+  createdAt:      import("firebase/firestore").Timestamp | null;
+  updatedAt:      import("firebase/firestore").Timestamp | null;
+  publishedAt:    import("firebase/firestore").Timestamp | null;
+  deletedAt:      import("firebase/firestore").Timestamp | null;
 }
 
 export interface MenuItem {
@@ -268,7 +267,6 @@ export interface SiteConfig {
   headerMenu:  MenuItem[];
   footerLinks: MenuItem[];
   socialLinks: SocialLink[];
-  contactInfo: { email: string; phone: string; address: string };
 }
 
 // ========================================
@@ -287,36 +285,3 @@ export interface PurchaseRecord {
   transactionId: string;
   purchasedAt: string;
 }
-
-// ========================================
-// BLOG TYPES
-// ========================================
-
-export type BlogStatus = "draft" | "published" | "archived";
-
-export interface BlogArticle {
-  id:             string;
-  title:          string;
-  slug:           string;
-  excerpt:        string;
-  content:        string;         // HTML content from rich editor
-  coverImage:     string;
-  category:       string;
-  tags:           string[];
-  status:         BlogStatus;
-  isFeatured:     boolean;
-  readTime:       string;         // e.g. "5 min read"
-  // SEO
-  seoTitle:       string;
-  seoDescription: string;
-  seoKeywords:    string;
-  ogImage:        string;
-  canonicalUrl:   string;
-  // Schema
-  schemaType:     string;         // "Article" | "BlogPosting"
-  // Timestamps
-  publishedAt:    Date | null;
-  createdAt:      Date | null;
-  updatedAt:      Date | null;
-}
-

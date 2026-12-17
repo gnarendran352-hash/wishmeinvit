@@ -1,8 +1,8 @@
 "use client";
 /* =============================================
-    TEMPLATE UPLOAD MODAL
-    Drag & drop ZIP → validates → uploads to MySQL
-    ============================================= */
+   TEMPLATE UPLOAD MODAL
+   Drag & drop ZIP → validates → uploads to Supabase
+   ============================================= */
 
 import { useState, useRef, useCallback } from "react";
 import {
@@ -10,17 +10,17 @@ import {
   Loader2, ArrowRight, ChevronRight,
 } from "lucide-react";
 import { validateZip, extractZipPackage }  from "@/lib/zipExtractor";
-import { uploadTemplatePackage }           from "@/lib/storageClient";
-import { uploadTemplateZip } from "@/lib/api";
-import type { UploadProgress, ZipPackage } from "@/lib/storageClient";
-import type { WebsiteTemplate }             from "@/lib/adminTypes";
+import { uploadTemplatePackage }           from "@/lib/supabaseStorage";
+import { createSupabaseTemplate }          from "@/lib/supabaseTemplates";
+import type { UploadProgress, ZipPackage } from "@/lib/supabaseStorage";
+import type { SupabaseTemplate }           from "@/lib/supabaseTemplates";
 import { parsePptxToFabricJSON }           from "@/lib/pptxParser";
 import { v4 as uuidv4 }                    from "uuid";
 
 interface Props {
   open:    boolean;
   onClose: () => void;
-  onDone:  (template: WebsiteTemplate) => void;
+  onDone:  (template: SupabaseTemplate) => void;
 }
 
 type Stage = "drop" | "validating" | "validated" | "uploading" | "done" | "error";
@@ -40,15 +40,16 @@ export default function TemplateUploadModal({ open, onClose, onDone }: Props) {
   const [name,         setName]         = useState("");
   const [category,     setCategory]     = useState("Wedding");
   const [tags,         setTags]         = useState("");
-  const [isPremium,   setIsPremium]    = useState(false);
-  const [doneTemplate, setDoneTemplate] = useState<WebsiteTemplate | null>(null);
+  const [doneTemplate, setDoneTemplate] = useState<SupabaseTemplate | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-const reset = () => {
+  const reset = () => {
     setStage("drop"); setFile(null); setErrors([]); setWarnings([]);
     setProgress({ stage: "extracting", step: "", percent: 0 });
     setName(""); setCategory("Wedding"); setTags(""); setDoneTemplate(null);
   };
+
+  const handleClose = () => { reset(); onClose(); };
 
   /* ── Handle file selection ── */
   const handleFile = useCallback(async (f: File) => {
@@ -79,20 +80,18 @@ const reset = () => {
     if (f) handleFile(f);
   }, [handleFile]);
 
-/* ── Upload pipeline ── */
+  /* ── Upload pipeline ── */
   const handleUpload = async () => {
     if (!file) return;
     setStage("uploading");
 
     try {
       let pkg: ZipPackage;
-      let canvasJson: string;
 
       if (file.name.toLowerCase().endsWith(".pptx") || file.name.toLowerCase().endsWith(".ppt")) {
         setProgress({ stage: "extracting", step: "Processing PPTX...", percent: 5 });
         const buffer = await file.arrayBuffer();
         const result = await parsePptxToFabricJSON(buffer);
-        canvasJson = JSON.stringify(result.canvasJSON);
         
         pkg = {
           templateId: uuidv4(),
@@ -104,24 +103,23 @@ const reset = () => {
       } else {
         setProgress({ stage: "extracting", step: "Extracting ZIP...", percent: 5 });
         pkg = await extractZipPackage(file);
-        canvasJson = JSON.stringify(pkg.templateJson);
       }
 
-      // 2. Upload assets to storage (patches URLs into templateJson)
+      // 2. Upload to Supabase Storage
       const uploaded = await uploadTemplatePackage(pkg, p => setProgress(p));
 
-// 3. Save metadata to MySQL
-       setProgress({ stage: "saving", step: "Saving to database…", percent: 97 });
-       const tagArr = tags.split(",").map(t => t.trim()).filter(Boolean);
-       const template = await uploadTemplateZip({
-         name:      name || file.name.replace(/\.(zip|pptx?)$/i, ""),
-         category,
-         canvasJSON: canvasJson,
-         thumbnailBase64: uploaded.previewUrl || null,
-         status: "draft",
-         tags: tagArr,
-         isPremium: false,
-       });
+      // 3. Save metadata to Supabase DB
+      setProgress({ stage: "saving", step: "Saving to database…", percent: 97 });
+      const tagArr = tags.split(",").map(t => t.trim()).filter(Boolean);
+      const template = await createSupabaseTemplate({
+        name:         name || file.name.replace(/\.(zip|pptx?)$/i, ""),
+        category,
+        preview_url:  uploaded.previewUrl  || null,
+        template_url: uploaded.templateUrl,
+        config_url:   uploaded.configUrl   || null,
+        status:       "draft",
+        tags:         tagArr,
+      });
 
       setProgress({ stage: "done", step: "Done!", percent: 100 });
       setDoneTemplate(template);
@@ -144,7 +142,7 @@ const reset = () => {
             <h2 className="text-lg font-extrabold text-zinc-900">Upload Template ZIP</h2>
             <p className="text-xs text-zinc-400 mt-0.5">template.json + preview + assets</p>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center transition-colors">
+          <button onClick={handleClose} className="w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center transition-colors">
             <X className="w-4 h-4 text-zinc-500" />
           </button>
         </div>
@@ -302,19 +300,15 @@ const reset = () => {
                   Draft — publish to make it public
                 </span>
               </div>
-{(doneTemplate as any)?.preview_url && (
-                 <img src={(doneTemplate as any).preview_url} alt={doneTemplate!.name}
-                   className="w-24 h-auto rounded-xl mx-auto shadow-lg border border-zinc-100" />
-               )}
-               {(doneTemplate as any)?.previewUrl && (
-                 <img src={(doneTemplate as any).previewUrl} alt={doneTemplate!.name}
-                   className="w-24 h-auto rounded-xl mx-auto shadow-lg border border-zinc-100" />
-               )}
+              {doneTemplate.preview_url && (
+                <img src={doneTemplate.preview_url} alt={doneTemplate.name}
+                  className="w-24 h-auto rounded-xl mx-auto shadow-lg border border-zinc-100" />
+              )}
               <div className="flex gap-3">
                 <button onClick={() => { reset(); }} className="flex-1 py-2.5 rounded-xl border border-zinc-200 text-sm font-semibold text-zinc-600 hover:bg-zinc-50 transition-colors">
                   Upload Another
                 </button>
-                <button onClick={() => { onDone(doneTemplate); onClose(); }}
+                <button onClick={() => { onDone(doneTemplate); handleClose(); }}
                   className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#722F37] to-[#B76E79] text-white text-sm font-bold hover:brightness-105 transition-all flex items-center justify-center gap-2">
                   View Templates <ChevronRight className="w-4 h-4" />
                 </button>

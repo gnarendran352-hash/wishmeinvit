@@ -1,6 +1,5 @@
-"use server";
-
-import { prisma } from "./prisma";
+import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { db } from "./firebase";
 import type { CmsPage } from "./types";
 
 const PAYMENT_PAGES: Partial<CmsPage>[] = [
@@ -70,15 +69,14 @@ const PAYMENT_PAGES: Partial<CmsPage>[] = [
 
 export async function seedPaymentPages() {
   for (const page of PAYMENT_PAGES) {
-    const existing = await prisma.page.findUnique({ where: { slug: page.slug as string } });
-    if (!existing) {
-      await prisma.page.create({
-        data: {
-          slug: page.slug as string,
-          title: page.title || "System Page",
-          content: JSON.stringify(page.blocks || []),
-          status: 'PUBLISHED',
-        }
+    const docRef = doc(db, "pages", page.slug as string);
+    const snap = await getDoc(docRef);
+    if (!snap.exists()) {
+      await setDoc(docRef, {
+        ...page,
+        id: page.slug,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
       });
       console.log(`Seeded system page: ${page.slug}`);
     }

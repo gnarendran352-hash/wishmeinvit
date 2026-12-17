@@ -1,5 +1,7 @@
 "use client";
 import React, { useState } from "react";
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 import { Lock, Mail, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 
 export default function AdminLoginPage() {
@@ -14,19 +16,10 @@ export default function AdminLoginPage() {
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || "Invalid email or password");
-      }
+      await signInWithEmailAndPassword(auth, email, password);
       window.location.href = "/admin";
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Invalid email or password. Please try again.";
-      setError(message);
+    } catch {
+      setError("Invalid email or password. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -41,6 +34,7 @@ export default function AdminLoginPage() {
           <h1 className="text-zinc-800 text-xl font-black tracking-tight">Admin Portal</h1>
           <p className="text-zinc-500 text-sm mt-1 font-medium">Sign in to manage your platform</p>
         </div>
+
 
         {/* Card */}
         <div className="bg-white rounded-[32px] p-8 md:p-10 shadow-[0_8px_30px_rgb(0,0,0,0.06)] border border-zinc-100/80">

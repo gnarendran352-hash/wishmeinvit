@@ -1,60 +1,62 @@
-﻿"use client";
+"use client";
 
 import React, { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { getPublishedTemplates, hasUserPurchasedTemplate, getPaymentSettings, PaymentSettings } from "@/lib/api";
+import { getPublishedTemplates } from "@/lib/adminFirestore";
 import type { FirestoreTemplate } from "@/lib/adminTypes";
+import { TEMPLATES } from "@/lib/templates";
 import { CheckCircle2, Lock, ShieldCheck, ChevronRight, Download, Share2, Sparkles, AlertCircle, Crown, X } from "lucide-react";
+import { hasUserPurchasedTemplate } from "@/lib/firestore";
 
 function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const templateId = searchParams.get("templateId");
-  const price = searchParams.get("price") || "199";
-  const actionParam = searchParams.get("action");
-  const formatParam = searchParams.get("format");
   
   const [user, setUser] = useState<User | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
   const [loading, setLoading] = useState(true);
-  const [template, setTemplate] = useState<FirestoreTemplate | any | null>(null);
+  const [template, setTemplate] = useState<FirestoreTemplate | typeof TEMPLATES[0] | null>(null);
   const [isPaid, setIsPaid] = useState(false);
-  const [paymentSettings, setPaymentSettings] = useState<PaymentSettings | null>(null);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
       setUser(u);
       setAuthChecking(false);
     });
-    
-    // Fetch payment settings
-    getPaymentSettings().then(setPaymentSettings);
-
     return () => unsub();
   }, []);
 
   useEffect(() => {
-    async function loadTemplate() {
-      if (!templateId) return;
+    async function load() {
+      if (!templateId) {
+        setLoading(false);
+        return;
+      }
       
+      // Try local templates first
+      const local = TEMPLATES.find(t => t.id === templateId);
+      if (local) {
+        setTemplate(local);
+        setLoading(false);
+        return;
+      }
+
+      // Try firestore templates
       try {
-        const { getPublishedTemplates } = await import('@/lib/api');
         const published = await getPublishedTemplates();
-        const dbTpl = published.find((t: Record<string, unknown>) => t.id === templateId);
-        if (dbTpl) {
-          setTemplate(dbTpl);
-        } else {
-          console.error("Template not found.");
+        const fbTemplate = published.find(t => t.id === templateId);
+        if (fbTemplate) {
+          setTemplate(fbTemplate);
         }
       } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
+        console.error("Failed to load template", err);
       }
+      setLoading(false);
     }
-    loadTemplate();
+    load();
   }, [templateId]);
 
   useEffect(() => {
@@ -129,9 +131,9 @@ function CheckoutContent() {
   // Derive template details
   const name = template.name;
   const category = template.category;
-  let templatePrice = 199;
+  let price = 199;
   if ("price" in template && typeof template.price === "number" && template.price > 0) {
-    templatePrice = template.price;
+    price = template.price;
   }
   let previewUrl = "";
   if ("thumbnailBase64" in template && template.thumbnailBase64) {
@@ -142,29 +144,8 @@ function CheckoutContent() {
     previewUrl = (template as any).thumbnail;
   }
 
-  const [payCountdown, setPayCountdown] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (payCountdown === null) return;
-    if (payCountdown === 0) {
-      if (paymentSettings?.provider === "demo") {
-        let redirectUrl = `/payment-processing?templateId=${templateId}&amount=${price}`;
-        if (actionParam) redirectUrl += `&action=${actionParam}`;
-        if (formatParam) redirectUrl += `&format=${formatParam}`;
-        router.push(redirectUrl);
-      } else {
-        alert(`${paymentSettings?.provider} integration coming soon!`);
-      }
-      return;
-    }
-    const timer = setTimeout(() => {
-      setPayCountdown(payCountdown - 1);
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, [payCountdown, router, templateId, templatePrice, paymentSettings]);
-
   const handlePay = () => {
-    setPayCountdown(3);
+    router.push(`/payment-processing?templateId=${templateId}&amount=${price}`);
   };
 
   const handleContinueWithWatermark = () => {
@@ -173,18 +154,6 @@ function CheckoutContent() {
 
   return (
     <div className="min-h-screen bg-[#FDFBF7] font-sans pb-20">
-      {payCountdown !== null && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex flex-col items-center justify-center text-white">
-          <div className="bg-white rounded-3xl p-8 max-w-sm w-full text-center text-zinc-800 shadow-2xl border border-amber-100 flex flex-col items-center">
-            <div className="w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center mb-4 text-[#8B1A1A]">
-              <Crown className="w-8 h-8 animate-bounce" />
-            </div>
-            <h3 className="text-xl font-bold text-[#4E3560] mb-2">Connecting Securely...</h3>
-            <p className="text-zinc-500 text-sm mb-4">Redirecting to Cashfree payment gateway in</p>
-            <div className="text-5xl font-black text-[#8B1A1A] animate-pulse">{payCountdown}</div>
-          </div>
-        </div>
-      )}
       {/* Header */}
       <header className="bg-white border-b border-[#F0E6D2] px-6 py-4 flex items-center justify-between sticky top-0 z-10 shadow-sm">
         <div className="flex items-center gap-2">
@@ -200,17 +169,15 @@ function CheckoutContent() {
 
       <main className="max-w-6xl mx-auto px-4 py-8 md:py-12">
         {/* Demo Banner */}
-        {paymentSettings?.provider === "demo" && (
-          <div className="bg-blue-50 border border-blue-200 text-blue-800 rounded-xl p-4 mb-8 flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-            <div>
-              <h3 className="font-bold">Demo Payment Gateway Active</h3>
-              <p className="text-sm opacity-90 mt-1">
-                This payment is simulated for testing purposes. Real payments will be enabled after production deployment. No real transaction is required.
-              </p>
-            </div>
+        <div className="bg-blue-50 border border-blue-200 text-blue-800 rounded-xl p-4 mb-8 flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+          <div>
+            <h3 className="font-bold">Demo Cashfree Payment Gateway</h3>
+            <p className="text-sm opacity-90 mt-1">
+              This payment is simulated for testing purposes. Real Cashfree integration will be enabled after production deployment. No real transaction is required.
+            </p>
           </div>
-        )}
+        </div>
 
         <div className="grid md:grid-cols-2 gap-12 lg:gap-20 items-start">
           
@@ -237,7 +204,7 @@ function CheckoutContent() {
               </div>
 
               <div className="flex-1 py-2 text-center sm:text-left">
-                <div className="text-sm text-zinc-500 font-medium tracking-widest uppercase mb-1">{typeof category === "string" ? category : category?.name ?? ""}</div>
+                <div className="text-sm text-zinc-500 font-medium tracking-widest uppercase mb-1">{category}</div>
                 <h3 className="text-2xl font-bold text-[#4E3560] mb-6">{name}</h3>
                 
                 <div className="space-y-4">
