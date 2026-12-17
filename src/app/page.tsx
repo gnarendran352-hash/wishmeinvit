@@ -14,6 +14,7 @@ import { TEMPLATES } from "@/lib/templates";
 import { getSiteConfig, DEFAULT_SITE_CONFIG } from "@/lib/firestore";
 import type { SiteConfig } from "@/lib/types";
 import { getHomepageSettings, HomepageSettings } from "@/lib/cmsService";
+import { isValidEmail, normalizeEmail } from "@/lib/validation";
 
 /* ─────────────────────────────────────────────
    CONSTANTS
@@ -191,8 +192,10 @@ export default function Home() {
   const [waFilter,      setWaFilter]        = useState("All");
   const [openFaq,       setOpenFaq]         = useState<number | null>(0);
   const [email,         setEmail]           = useState("");
+  const [emailError,    setEmailError]      = useState<string | null>(null);
   const [subscribed,    setSubscribed]      = useState(false);
   const [bannerVisible, setBannerVisible]   = useState(true);
+  const [carouselPaused, setCarouselPaused] = useState(false);
   const [config,        setConfig]          = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
   const [homepageConfig, setHomepageConfig] = useState<HomepageSettings | null>(null);
 
@@ -205,8 +208,11 @@ export default function Home() {
   const recentRef     = useRef<HTMLDivElement>(null);
   const articlesRef   = useRef<HTMLDivElement>(null);
 
-  // Auto-scroll carousels
+  // Auto-scroll carousels (disabled for reduced motion and while hovered/focused)
   useEffect(() => {
+    if (carouselPaused) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
     const refs = [categoriesRef, recentRef, articlesRef];
     const intervals = refs.map((ref) =>
       setInterval(() => {
@@ -217,7 +223,7 @@ export default function Home() {
       }, 3500)
     );
     return () => intervals.forEach(clearInterval);
-  }, []);
+  }, [carouselPaused]);
 
   const showcaseTemplates = TEMPLATES.slice(0, 4);
 
@@ -237,9 +243,13 @@ export default function Home() {
                 className="ml-2 bg-white text-[#ec4899] text-xs font-bold px-3 py-1 rounded-full hover:scale-105 transition-transform flex-shrink-0">
                 Grab Offer
               </Link>
-              <button onClick={() => setBannerVisible(false)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white">
-                <X className="w-4 h-4" />
+              <button
+                type="button"
+                aria-label="Dismiss offer banner"
+                onClick={() => setBannerVisible(false)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white"
+              >
+                <X aria-hidden="true" className="w-4 h-4" />
               </button>
             </div>
           </motion.div>
@@ -290,17 +300,23 @@ export default function Home() {
 
           {/* Right icons */}
           <div className="flex items-center gap-3">
-            <Link href="/templates" className="hidden sm:flex p-2 text-[#2b2b2b] hover:text-[#ec4899] transition-colors">
-              <Search className="w-5 h-5" />
+            <Link href="/templates" aria-label="Browse templates" className="hidden sm:flex p-2 text-[#2b2b2b] hover:text-[#ec4899] transition-colors">
+              <Search aria-hidden="true" className="w-5 h-5" />
             </Link>
-            <Link href="/templates" className="hidden sm:flex p-2 text-[#2b2b2b] hover:text-[#ec4899] transition-colors relative">
-              <ShoppingBag className="w-5 h-5" />
-              <span className="absolute -top-1 -right-1 bg-[#ec4899] text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center">0</span>
+            <Link href="/templates" aria-label="View shopping bag" className="hidden sm:flex p-2 text-[#2b2b2b] hover:text-[#ec4899] transition-colors relative">
+              <ShoppingBag aria-hidden="true" className="w-5 h-5" />
+              <span aria-hidden="true" className="absolute -top-1 -right-1 bg-[#ec4899] text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center">0</span>
             </Link>
             {/* Mobile hamburger */}
-            <button onClick={() => setMobileNavOpen(!mobileNavOpen)}
-              className="lg:hidden p-2 text-[#2b2b2b] hover:text-[#ec4899] hover:bg-pink-50 rounded-xl transition-colors">
-              {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            <button
+              type="button"
+              aria-label={mobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileNavOpen}
+              aria-controls="mobile-navigation"
+              onClick={() => setMobileNavOpen(!mobileNavOpen)}
+              className="lg:hidden p-2 text-[#2b2b2b] hover:text-[#ec4899] hover:bg-pink-50 rounded-xl transition-colors"
+            >
+              {mobileNavOpen ? <X aria-hidden="true" className="w-5 h-5" /> : <Menu aria-hidden="true" className="w-5 h-5" />}
             </button>
             <Link href="/templates"
               className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 text-white text-sm font-semibold rounded-full transition-all hover:-translate-y-0.5 hover:shadow-lg"
@@ -314,6 +330,7 @@ export default function Home() {
         <AnimatePresence>
           {mobileNavOpen && (
             <motion.div
+              id="mobile-navigation"
               initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }}
               className="lg:hidden overflow-hidden bg-white border-t border-zinc-100">
@@ -461,9 +478,15 @@ export default function Home() {
             Explore Categories
           </h2>
           <div className="relative">
-            <div ref={categoriesRef}
+            <div
+              ref={categoriesRef}
+              onMouseEnter={() => setCarouselPaused(true)}
+              onMouseLeave={() => setCarouselPaused(false)}
+              onFocus={() => setCarouselPaused(true)}
+              onBlur={() => setCarouselPaused(false)}
               className="flex gap-4 overflow-x-auto pb-4 no-scrollbar"
-              style={{ scrollbarWidth: "none", scrollBehavior: "smooth" }}>
+              style={{ scrollbarWidth: "none", scrollBehavior: "smooth" }}
+            >
               {EXPLORE_CATEGORIES.map((cat, i) => (
                 <Link key={i} href="/templates"
                   className="flex-shrink-0 w-[260px] md:w-[300px] group relative rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 block">
@@ -483,13 +506,21 @@ export default function Home() {
                 </Link>
               ))}
             </div>
-            <button onClick={() => categoriesRef.current?.scrollBy({ left: -400, behavior: "smooth" })}
-              className="hidden md:flex absolute -left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white rounded-full shadow-lg items-center justify-center hover:bg-pink-50 transition-colors z-10">
-              <ChevronLeft className="w-5 h-5 text-zinc-500" />
+            <button
+              type="button"
+              aria-label="Scroll categories left"
+              onClick={() => categoriesRef.current?.scrollBy({ left: -400, behavior: "smooth" })}
+              className="hidden md:flex absolute -left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white rounded-full shadow-lg items-center justify-center hover:bg-pink-50 transition-colors z-10"
+            >
+              <ChevronLeft aria-hidden="true" className="w-5 h-5 text-zinc-500" />
             </button>
-            <button onClick={() => categoriesRef.current?.scrollBy({ left: 400, behavior: "smooth" })}
-              className="hidden md:flex absolute -right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white rounded-full shadow-lg items-center justify-center hover:bg-pink-50 transition-colors z-10">
-              <ChevronRight className="w-5 h-5 text-zinc-500" />
+            <button
+              type="button"
+              aria-label="Scroll categories right"
+              onClick={() => categoriesRef.current?.scrollBy({ left: 400, behavior: "smooth" })}
+              className="hidden md:flex absolute -right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white rounded-full shadow-lg items-center justify-center hover:bg-pink-50 transition-colors z-10"
+            >
+              <ChevronRight aria-hidden="true" className="w-5 h-5 text-zinc-500" />
             </button>
           </div>
         </div>
@@ -506,7 +537,15 @@ export default function Home() {
               See all <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
-          <div ref={recentRef} className="flex gap-4 overflow-x-auto pb-3 no-scrollbar" style={{ scrollbarWidth: "none" }}>
+          <div
+            ref={recentRef}
+            onMouseEnter={() => setCarouselPaused(true)}
+            onMouseLeave={() => setCarouselPaused(false)}
+            onFocus={() => setCarouselPaused(true)}
+            onBlur={() => setCarouselPaused(false)}
+            className="flex gap-4 overflow-x-auto pb-3 no-scrollbar"
+            style={{ scrollbarWidth: "none" }}
+          >
             {[
               { img: "/wishmeinvites/tamil-inviites-01.jpg", name: "Shradhanjali Invitation Card" },
               { img: "/wishmeinvites/tamil-inviites-02.jpg", name: "Tamil Wedding Card Design" },
@@ -829,15 +868,24 @@ export default function Home() {
               {FAQS.map((faq, i) => (
                 <div key={i} className="bg-white rounded-2xl shadow-sm overflow-hidden">
                   <button
+                    type="button"
+                    aria-expanded={openFaq === i}
+                    aria-controls={`faq-answer-${i}`}
                     onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                    className="w-full flex items-center justify-between px-5 py-4 text-left font-bold text-sm text-[#2b2b2b] hover:text-[#ec4899] transition-colors">
+                    className="w-full flex items-center justify-between px-5 py-4 text-left font-bold text-sm text-[#2b2b2b] hover:text-[#ec4899] transition-colors"
+                  >
                     {faq.q}
-                    <ChevronDown className={`w-4 h-4 flex-shrink-0 ml-3 transition-transform ${openFaq === i ? "rotate-180 text-[#ec4899]" : "text-zinc-400"}`} />
+                    <ChevronDown aria-hidden="true" className={`w-4 h-4 flex-shrink-0 ml-3 transition-transform ${openFaq === i ? "rotate-180 text-[#ec4899]" : "text-zinc-400"}`} />
                   </button>
                   <AnimatePresence>
                     {openFaq === i && (
-                      <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }}
-                        className="overflow-hidden">
+                      <motion.div
+                        id={`faq-answer-${i}`}
+                        initial={{ height: 0 }}
+                        animate={{ height: "auto" }}
+                        exit={{ height: 0 }}
+                        className="overflow-hidden"
+                      >
                         <div className="px-5 pb-4 text-sm text-zinc-500 leading-relaxed border-t border-zinc-50 pt-3">
                           {faq.a}
                         </div>
@@ -865,7 +913,15 @@ export default function Home() {
               View All Articles <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
-          <div ref={articlesRef} className="flex gap-5 overflow-x-auto pb-3 no-scrollbar" style={{ scrollbarWidth: "none" }}>
+          <div
+            ref={articlesRef}
+            onMouseEnter={() => setCarouselPaused(true)}
+            onMouseLeave={() => setCarouselPaused(false)}
+            onFocus={() => setCarouselPaused(true)}
+            onBlur={() => setCarouselPaused(false)}
+            className="flex gap-5 overflow-x-auto pb-3 no-scrollbar"
+            style={{ scrollbarWidth: "none" }}
+          >
             {ARTICLES.map((a, i) => (
               <Link key={i} href="/templates"
                 className="flex-shrink-0 w-72 bg-white rounded-2xl border border-zinc-100 overflow-hidden shadow-sm hover:shadow-md transition-all group">
@@ -900,17 +956,52 @@ export default function Home() {
               <CheckCircle className="w-5 h-5" /> Thank you for subscribing!
             </div>
           ) : (
-            <form onSubmit={(e) => { e.preventDefault(); if (email) setSubscribed(true); }}
-              className="flex rounded-full overflow-hidden bg-white shadow-md border border-zinc-200">
-              <input type="email" value={email} onChange={e => setEmail(e.target.value)}
-                placeholder="Enter your email address" required
-                className="flex-1 px-5 py-3.5 text-sm outline-none bg-transparent" />
-              <button type="submit"
-                className="px-6 py-3.5 text-white font-bold text-sm flex-shrink-0 transition-all hover:brightness-110"
-                style={{ background: "linear-gradient(135deg,#ec4899,#f97316)", borderRadius: "0 50rem 50rem 0" }}>
-                {homepageConfig?.newsletterButtonText || "Subscribe"}
-              </button>
-            </form>
+            <>
+              <form
+                noValidate
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const normalizedEmail = normalizeEmail(email);
+                  if (!isValidEmail(normalizedEmail)) {
+                    setEmailError("Please enter a valid email address.");
+                    return;
+                  }
+                  setEmailError(null);
+                  setEmail(normalizedEmail);
+                  setSubscribed(true);
+                }}
+                className="flex rounded-full overflow-hidden bg-white shadow-md border border-zinc-200"
+              >
+                <input
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  aria-label="Email address"
+                  aria-invalid={emailError ? true : undefined}
+                  aria-describedby={emailError ? "newsletter-error" : undefined}
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (emailError) setEmailError(null);
+                  }}
+                  placeholder="Enter your email address"
+                  required
+                  className="flex-1 px-5 py-3.5 text-sm outline-none bg-transparent"
+                />
+                <button
+                  type="submit"
+                  className="px-6 py-3.5 text-white font-bold text-sm flex-shrink-0 transition-all hover:brightness-110"
+                  style={{ background: "linear-gradient(135deg,#ec4899,#f97316)", borderRadius: "0 50rem 50rem 0" }}
+                >
+                  {homepageConfig?.newsletterButtonText || "Subscribe"}
+                </button>
+              </form>
+              {emailError && (
+                <p id="newsletter-error" role="alert" className="mt-3 text-xs font-medium text-red-600">
+                  {emailError}
+                </p>
+              )}
+            </>
           )}
         </div>
       </section>
