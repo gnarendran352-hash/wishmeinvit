@@ -1,5 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Playfair_Display, Cormorant_Garamond, Great_Vibes, Lora } from "next/font/google";
+import {
+  SITE_DESCRIPTION,
+  SITE_KEYWORDS,
+  SITE_LOCALE,
+  SITE_NAME,
+  SITE_OG_IMAGE,
+  SITE_SHORT_DESCRIPTION,
+  SITE_TEMPLATE_TITLE,
+  SITE_THEME_COLOR,
+  SITE_TITLE,
+  SITE_URL,
+} from "@/lib/site";
 import "./globals.css";
 
 const inter = Inter({
@@ -40,50 +52,54 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#722F37",
+  themeColor: SITE_THEME_COLOR,
 };
 
 export const metadata: Metadata = {
   title: {
-    default: "Wish me Invites – Create Stunning Digital Wedding Invitations",
-    template: "%s | Wish me Invites",
+    default: SITE_TITLE,
+    template: SITE_TEMPLATE_TITLE,
   },
-  description:
-    "Design beautiful digital wedding invitations in minutes. 20+ premium templates, Canva-style editor, Google Maps QR codes, and instant WhatsApp sharing. Free, no login required.",
-  keywords: [
-    "wedding invitation",
-    "wedding card maker",
-    "digital invitation",
-    "wedding template",
-    "WhatsApp wedding invite",
-    "QR code wedding",
-    "free wedding card",
-    "online invitation maker",
-    "Indian wedding card",
-    "Wish me Invites",
-    "wishmeinvites",
-  ],
-  authors: [{ name: "Wish me Invites" }],
-  creator: "Wish me Invites",
-  metadataBase: new URL("https://www.wishmeinvites.com"),
+  description: SITE_DESCRIPTION,
+  keywords: SITE_KEYWORDS,
+  authors: [{ name: SITE_NAME }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  applicationName: SITE_NAME,
+  category: "weddings",
+  metadataBase: new URL(SITE_URL),
   openGraph: {
-    title: "Wish me Invites – Create Stunning Digital Wedding Invitations",
-    description:
-      "Design beautiful wedding invitations with premium templates, a powerful editor, and instant WhatsApp sharing. Free. No signup.",
+    title: SITE_TITLE,
+    description: SITE_SHORT_DESCRIPTION,
     type: "website",
-    siteName: "Wish me Invites",
-    locale: "en_US",
-    url: "https://www.wishmeinvites.com",
+    siteName: SITE_NAME,
+    locale: SITE_LOCALE,
+    url: SITE_URL,
+    images: [
+      {
+        url: SITE_OG_IMAGE,
+        width: 633,
+        height: 844,
+        alt: `${SITE_NAME} digital wedding invitation template`,
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Wish me Invites – Create Stunning Digital Wedding Invitations",
-    description:
-      "Design beautiful wedding invitations with premium templates, a powerful editor, and instant WhatsApp sharing.",
+    title: SITE_TITLE,
+    description: SITE_SHORT_DESCRIPTION,
+    images: [SITE_OG_IMAGE],
   },
   robots: {
     index: true,
     follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
   },
 };
 
@@ -98,9 +114,10 @@ export default function RootLayout({
       className={`${inter.variable} ${playfair.variable} ${cormorant.variable} ${greatVibes.variable} ${lora.variable} h-full antialiased`}
     >
       <head>
-        <meta charSet="utf-8" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com" />
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
       </head>
       <body
