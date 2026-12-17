@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    ".firebase/**",
+    ".vercel/**",
+    "test_pptx/**",
+    "firebase-functions/**",
   ]),
 ]);
 
