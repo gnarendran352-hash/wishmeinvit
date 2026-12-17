@@ -5,6 +5,7 @@
 
 import type { ExportFormat } from "./types";
 import { Canvas } from "fabric";
+import { clamp, sanitizeFilename } from "./validation";
 
 /**
  * Export the Fabric.js canvas to an image/PDF
@@ -15,17 +16,24 @@ export async function exportCanvas(
   quality: number = 1,
   multiplier: number = 2
 ): Promise<void> {
-  const timestamp = new Date().toISOString().slice(0, 10);
-  const filename = `WishmeInvites-Invitation-${timestamp}`;
+  const safeQuality = clamp(quality, 0.1, 1);
+  const safeMultiplier = clamp(multiplier, 0.5, 4);
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const filename = sanitizeFilename(`WishmeInvites-Invitation-${timestamp}`);
 
   // Deselect all objects before export
   canvas.discardActiveObject();
   canvas.renderAll();
 
-  if (format === "pdf") {
-    await exportAsPDF(canvas, filename, multiplier);
-  } else {
-    exportAsImage(canvas, format, filename, quality, multiplier);
+  try {
+    if (format === "pdf") {
+      await exportAsPDF(canvas, filename, safeMultiplier);
+    } else {
+      exportAsImage(canvas, format, filename, safeQuality, safeMultiplier);
+    }
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "Unknown error";
+    throw new Error(`Failed to export ${format.toUpperCase()}: ${reason}`);
   }
 }
 
@@ -63,6 +71,9 @@ async function exportAsPDF(
 
   const canvasWidth = canvas.getWidth();
   const canvasHeight = canvas.getHeight();
+  if (canvasWidth <= 0 || canvasHeight <= 0) {
+    throw new Error("Canvas has no dimensions");
+  }
 
   // Calculate PDF dimensions (in mm, assuming 96 DPI)
   const pdfWidth = (canvasWidth * 25.4) / 96;
@@ -76,7 +87,7 @@ async function exportAsPDF(
     format: [pdfWidth, pdfHeight],
   });
 
-  pdf.addImage(dataUrl, "PNG", 0, 0, pdfWidth, pdfHeight);
+  pdf.addImage(dataUrl, "PNG", 0, 0, pdfWidth, pdfHeight, undefined, "FAST");
   pdf.save(`${filename}.pdf`);
 }
 
@@ -84,6 +95,8 @@ function downloadDataUrl(dataUrl: string, filename: string): void {
   const link = document.createElement("a");
   link.href = dataUrl;
   link.download = filename;
+  link.rel = "noopener";
+  link.style.display = "none";
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -99,7 +112,9 @@ export function getCanvasThumbnail(
   canvas.discardActiveObject();
   canvas.renderAll();
 
-  const scale = maxWidth / canvas.getWidth();
+  const canvasWidth = Math.max(canvas.getWidth(), 1);
+  const targetWidth = clamp(maxWidth, 64, 2000);
+  const scale = Math.min(1, targetWidth / canvasWidth);
 
   return canvas.toDataURL({
     format: "png",
