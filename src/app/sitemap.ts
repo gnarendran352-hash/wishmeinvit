@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { PUBLIC_PAGES, SITE_URL } from "@/lib/site";
 import { TEMPLATES } from "@/lib/templates";
 
+export const dynamic = "force-static";
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date();
 
