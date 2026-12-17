@@ -10,10 +10,13 @@ import { v4 as uuidv4 } from "uuid";
  * Parse CSV content into guest list
  */
 export function parseCSV(csvContent: string): Guest[] {
-  const lines = csvContent.trim().split("\n");
+  const lines = csvContent
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .filter((line) => line.trim().length > 0);
   if (lines.length < 2) return [];
 
-  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
+  const headers = parseCSVLine(lines[0]).map((h) => h.trim().toLowerCase());
   const nameIdx = headers.findIndex((h) => h.includes("name"));
   const phoneIdx = headers.findIndex((h) => h.includes("phone") || h.includes("mobile") || h.includes("number"));
   const relIdx = headers.findIndex((h) => h.includes("relation") || h.includes("group"));
@@ -50,7 +53,7 @@ export function parseCSV(csvContent: string): Guest[] {
 }
 
 /**
- * Parse a single CSV line handling quoted values
+ * Parse a single CSV line handling quoted values and escaped quotes
  */
 function parseCSVLine(line: string): string[] {
   const result: string[] = [];
@@ -59,9 +62,20 @@ function parseCSVLine(line: string): string[] {
 
   for (let i = 0; i < line.length; i++) {
     const char = line[i];
-    if (char === '"') {
-      inQuotes = !inQuotes;
-    } else if (char === "," && !inQuotes) {
+    if (inQuotes) {
+      if (char === '"') {
+        if (line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        current += char;
+      }
+    } else if (char === '"') {
+      inQuotes = true;
+    } else if (char === ",") {
       result.push(current);
       current = "";
     } else {
@@ -74,17 +88,28 @@ function parseCSVLine(line: string): string[] {
 }
 
 /**
- * Normalize phone number
+ * Normalize phone number to international format
  */
-function normalizePhone(phone: string): string {
-  // Remove all non-digit characters except +
+export function normalizePhone(phone: string): string {
   let cleaned = phone.replace(/[^\d+]/g, "");
 
-  // Ensure it starts with + for international
-  if (!cleaned.startsWith("+") && cleaned.length >= 10) {
-    // Assume Indian number if 10 digits
+  if (cleaned.startsWith("+")) {
+    cleaned = "+" + cleaned.slice(1).replace(/\+/g, "");
+  } else {
+    cleaned = cleaned.replace(/\+/g, "");
+  }
+
+  if (cleaned.startsWith("00")) {
+    cleaned = "+" + cleaned.slice(2);
+  }
+
+  if (!cleaned.startsWith("+")) {
     if (cleaned.length === 10) {
       cleaned = "+91" + cleaned;
+    } else if (cleaned.length === 11 && cleaned.startsWith("0")) {
+      cleaned = "+91" + cleaned.slice(1);
+    } else if (cleaned.length === 12 && cleaned.startsWith("91")) {
+      cleaned = "+" + cleaned;
     }
   }
 
@@ -95,8 +120,8 @@ function normalizePhone(phone: string): string {
  * Validate phone number format
  */
 export function validatePhone(phone: string): boolean {
-  const cleaned = phone.replace(/[^\d+]/g, "");
-  return cleaned.length >= 10 && cleaned.length <= 15;
+  const digits = phone.replace(/\D/g, "");
+  return digits.length >= 10 && digits.length <= 15;
 }
 
 /**
@@ -110,10 +135,10 @@ export function formatMessage(
   groomName: string = "Groom"
 ): string {
   return template.body
-    .replace(/\{\{GuestName\}\}/g, guest.name)
-    .replace(/\{\{InvitationURL\}\}/g, invitationUrl)
-    .replace(/\{\{BrideName\}\}/g, brideName)
-    .replace(/\{\{GroomName\}\}/g, groomName);
+    .replace(/\{\{GuestName\}\}/g, () => guest.name)
+    .replace(/\{\{InvitationURL\}\}/g, () => invitationUrl)
+    .replace(/\{\{BrideName\}\}/g, () => brideName)
+    .replace(/\{\{GroomName\}\}/g, () => groomName);
 }
 
 /**
@@ -122,7 +147,7 @@ export function formatMessage(
  */
 export function generateWhatsAppLink(phone: string, message: string): string {
   const encodedMessage = encodeURIComponent(message);
-  const cleanPhone = phone.replace(/[^\d]/g, "");
+  const cleanPhone = normalizePhone(phone).replace(/\D/g, "");
   return `https://wa.me/${cleanPhone}?text=${encodedMessage}`;
 }
 
@@ -140,6 +165,7 @@ export async function* bulkSendMessages(
   guest: Guest;
   success: boolean;
   error?: string;
+  message: string;
   progress: number;
 }> {
   for (let i = 0; i < guests.length; i++) {
@@ -169,6 +195,7 @@ export async function* bulkSendMessages(
       },
       success,
       error: success ? undefined : "Demo mode - configure Twilio for real sending",
+      message,
       progress: ((i + 1) / guests.length) * 100,
     };
   }
