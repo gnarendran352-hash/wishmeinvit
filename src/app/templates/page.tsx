@@ -120,11 +120,13 @@ export default function TemplatesPage() {
   }, []);
 
   const filteredTemplates = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
     return templates.filter((t) => {
       const matchesCategory = selectedCategory === "all" || t.category === selectedCategory;
       const matchesSearch =
-        t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (t.tags ?? []).some((tag) => tag.toLowerCase().includes(searchQuery.toLowerCase()));
+        !query ||
+        t.name.toLowerCase().includes(query) ||
+        (t.tags ?? []).some((tag) => tag.toLowerCase().includes(query));
       return matchesCategory && matchesSearch;
     });
   }, [templates, selectedCategory, searchQuery]);
@@ -132,6 +134,21 @@ export default function TemplatesPage() {
   const previewTemplate = useMemo(() =>
     templates.find((t) => t.id === previewId) || null,
   [templates, previewId]);
+
+  useEffect(() => {
+    if (!previewId) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPreviewId(null);
+    };
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [previewId]);
 
   const categoryCount = useMemo(() => {
     const counts: Record<string, number> = { all: templates.length };
@@ -182,36 +199,53 @@ export default function TemplatesPage() {
         {/* Search & Categories */}
         <div className="flex flex-col gap-5 mb-10">
           <div className="relative max-w-md w-full">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#2C2C2C]/35 w-4 h-4" />
+            <Search aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-[#2C2C2C]/35 w-4 h-4" />
             <input
-              type="text" placeholder="Search templates..."
-              value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-11 pr-5 py-3 bg-white border border-[#D4AF37]/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#722F37]/30 shadow-sm text-sm transition-all"
+              type="search"
+              aria-label="Search templates"
+              placeholder="Search templates..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-11 pr-10 py-3 bg-white border border-[#D4AF37]/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#722F37]/30 shadow-sm text-sm transition-all"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery("")} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-zinc-100 rounded-full">
-                <X className="w-3.5 h-3.5 text-zinc-400" />
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-zinc-100 rounded-full"
+              >
+                <X aria-hidden="true" className="w-3.5 h-3.5 text-zinc-400" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-5 px-5 scrollbar-none">
-            <button onClick={() => setSelectedCategory("all")}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-5 px-5 scrollbar-none" role="group" aria-label="Filter templates by category">
+            <button
+              type="button"
+              aria-pressed={selectedCategory === "all"}
+              onClick={() => setSelectedCategory("all")}
               className={`px-4 py-2 rounded-full text-xs font-bold transition-all shrink-0 ${
                 selectedCategory === "all"
                   ? "bg-gradient-to-r from-[#722F37] to-[#B76E79] text-white shadow-md"
                   : "bg-white border border-[#D4AF37]/15 hover:border-[#D4AF37]/40 text-[#2C2C2C]/70"
-              }`}>
+              }`}
+            >
               All ({categoryCount["all"] ?? 0})
             </button>
             {TEMPLATE_CATEGORIES.map((cat) => (
-              <button key={cat.value} onClick={() => setSelectedCategory(cat.value)}
+              <button
+                key={cat.value}
+                type="button"
+                aria-pressed={selectedCategory === cat.value}
+                onClick={() => setSelectedCategory(cat.value)}
                 className={`px-4 py-2 rounded-full text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 ${
                   selectedCategory === cat.value
                     ? "bg-gradient-to-r from-[#722F37] to-[#B76E79] text-white shadow-md"
                     : "bg-white border border-[#D4AF37]/15 hover:border-[#D4AF37]/40 text-[#2C2C2C]/70"
-                }`}>
-                <span>{cat.icon}</span>
+                }`}
+              >
+                <span aria-hidden="true">{cat.icon}</span>
                 <span>{cat.label}</span>
                 {(categoryCount[cat.value] ?? 0) > 0 && (
                   <span className={`text-[10px] ml-0.5 ${selectedCategory === cat.value ? "text-white/70" : "text-zinc-400"}`}>
@@ -221,6 +255,12 @@ export default function TemplatesPage() {
               </button>
             ))}
           </div>
+
+          {!loadingFS && (
+            <p role="status" aria-live="polite" className="text-xs font-medium text-[#2C2C2C]/50">
+              Showing {filteredTemplates.length} of {templates.length} templates
+            </p>
+          )}
         </div>
 
         {/* Loading skeleton */}
@@ -247,7 +287,7 @@ export default function TemplatesPage() {
                 <Search className="w-12 h-12 text-[#2C2C2C]/20 mx-auto mb-4" />
                 <h3 className="font-heading text-xl font-bold text-[#722F37] mb-2">No templates found</h3>
                 <p className="text-zinc-400 text-sm mb-6">Try a different search or category.</p>
-                <button onClick={() => { setSearchQuery(""); setSelectedCategory("all"); }}
+                <button type="button" onClick={() => { setSearchQuery(""); setSelectedCategory("all"); }}
                   className="px-6 py-2.5 bg-[#722F37]/10 text-[#722F37] rounded-full text-sm font-bold hover:bg-[#722F37]/20 transition-all">
                   Clear Filters
                 </button>
@@ -292,6 +332,8 @@ export default function TemplatesPage() {
                           <img
                             src={template.previewUrl || template.thumbnailBase64}
                             alt={template.name}
+                            loading="lazy"
+                            decoding="async"
                             className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                           />
                         ) : original?.canvasJSON ? (
@@ -330,9 +372,13 @@ export default function TemplatesPage() {
 
                         {/* Hover Overlay - desktop only */}
                         <div className="absolute inset-0 bg-[#1a0a0c]/50 backdrop-blur-[1px] opacity-0 group-hover:opacity-100 transition-all duration-300 flex items-center justify-center gap-2 z-20">
-                          <button onClick={(e) => { e.preventDefault(); setPreviewId(template.id); }}
-                            className="p-2.5 bg-white/90 text-[#722F37] rounded-full shadow-lg hover:bg-white transition-all">
-                            <Eye className="w-4 h-4" />
+                          <button
+                            type="button"
+                            aria-label={`Preview ${template.name}`}
+                            onClick={(e) => { e.preventDefault(); setPreviewId(template.id); }}
+                            className="p-2.5 bg-white/90 text-[#722F37] rounded-full shadow-lg hover:bg-white transition-all"
+                          >
+                            <Eye aria-hidden="true" className="w-4 h-4" />
                           </button>
                           <Link href={`/editor/${template.id}`}
                             className="px-4 py-2 bg-gradient-to-r from-[#722F37] to-[#B76E79] text-white rounded-full text-xs font-bold shadow-lg transition-all hover:brightness-110">
@@ -394,10 +440,17 @@ export default function TemplatesPage() {
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
             onClick={() => setPreviewId(null)}>
-            <motion.div initial={{ scale: 0.95, y: 20 }} animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.95, y: 20 }} transition={{ type: "spring", damping: 25, stiffness: 250 }}
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="template-preview-title"
+              initial={{ scale: 0.95, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 20 }}
+              transition={{ type: "spring", damping: 25, stiffness: 250 }}
               className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-hidden shadow-2xl flex flex-col md:flex-row border border-[#D4AF37]/20"
-              onClick={(e) => e.stopPropagation()}>
+              onClick={(e) => e.stopPropagation()}
+            >
 
               {/* Preview card */}
               <div className={`flex-1 min-h-[380px] md:min-h-0 ${
@@ -441,9 +494,13 @@ export default function TemplatesPage() {
               {/* Sidebar */}
               <div className="w-full md:w-72 p-8 flex flex-col justify-between bg-white">
                 <div>
-                  <button onClick={() => setPreviewId(null)}
-                    className="mb-6 p-2 hover:bg-zinc-100 rounded-full text-zinc-400 hover:text-zinc-600 transition-colors">
-                    <X className="w-5 h-5" />
+                  <button
+                    type="button"
+                    aria-label="Close template preview"
+                    onClick={() => setPreviewId(null)}
+                    className="mb-6 p-2 hover:bg-zinc-100 rounded-full text-zinc-400 hover:text-zinc-600 transition-colors"
+                  >
+                    <X aria-hidden="true" className="w-5 h-5" />
                   </button>
                   <div className="mb-2">
                     {previewTemplate.isPremium ? (
@@ -456,7 +513,7 @@ export default function TemplatesPage() {
                       </span>
                     )}
                   </div>
-                  <h2 className="font-heading text-2xl font-bold text-[#722F37] mt-3 mb-2">{previewTemplate.name}</h2>
+                  <h2 id="template-preview-title" className="font-heading text-2xl font-bold text-[#722F37] mt-3 mb-2">{previewTemplate.name}</h2>
                   <p className="text-zinc-500 text-sm leading-relaxed mb-6">
                     Fully customizable — edit names, dates, venue, upload photos, add QR code and decorations.
                   </p>
