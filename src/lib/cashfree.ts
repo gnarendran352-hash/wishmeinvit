@@ -12,10 +12,32 @@
    No editor changes needed.
    ============================================================ */
 
+import {
+  isValidEmail,
+  isValidHttpUrl,
+  isValidPhoneNumber,
+  normalizeEmail,
+} from "./validation";
+
 export type PaymentMode = "demo" | "cashfree_test" | "cashfree_live";
 
-const PAYMENT_MODE: PaymentMode =
-  (process.env.NEXT_PUBLIC_PAYMENT_MODE as PaymentMode) ?? "demo";
+const VALID_PAYMENT_MODES: readonly PaymentMode[] = [
+  "demo",
+  "cashfree_test",
+  "cashfree_live",
+];
+
+function resolvePaymentMode(value: string | undefined): PaymentMode {
+  const normalized = value?.trim().toLowerCase();
+  if (normalized && (VALID_PAYMENT_MODES as readonly string[]).includes(normalized)) {
+    return normalized as PaymentMode;
+  }
+  return "demo";
+}
+
+const PAYMENT_MODE: PaymentMode = resolvePaymentMode(
+  process.env.NEXT_PUBLIC_PAYMENT_MODE
+);
 
 export function getPaymentMode(): PaymentMode {
   return PAYMENT_MODE;
@@ -177,12 +199,73 @@ const API_BASE =
 
 const IS_DEMO = PAYMENT_MODE === "demo";
 
+function assertCashfreeCredentials(): void {
+  if (!APP_ID || !SECRET) {
+    throw new Error(
+      "Cashfree credentials are not configured for the selected payment mode."
+    );
+  }
+}
+
+function validateOrderRequest(req: CashfreeOrderRequest): CashfreeOrderRequest {
+  const orderId = req.orderId.trim();
+  if (!/^[A-Za-z0-9_-]{3,45}$/.test(orderId)) {
+    throw new Error(
+      "Order ID must be 3-45 characters using letters, numbers, underscores, or hyphens."
+    );
+  }
+
+  if (!Number.isFinite(req.amount) || req.amount <= 0) {
+    throw new Error("Order amount must be a positive number.");
+  }
+  if (req.amount > 10_000_000) {
+    throw new Error("Order amount exceeds the supported limit.");
+  }
+
+  const currency = req.currency.trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) {
+    throw new Error("Currency must be a 3-letter ISO code.");
+  }
+
+  const customerName = req.customerName.trim();
+  if (!customerName) {
+    throw new Error("Customer name is required.");
+  }
+
+  const customerEmail = normalizeEmail(req.customerEmail);
+  if (!isValidEmail(customerEmail)) {
+    throw new Error("A valid customer email is required.");
+  }
+
+  const customerPhone = req.customerPhone.trim();
+  if (!isValidPhoneNumber(customerPhone)) {
+    throw new Error("A valid customer phone number is required.");
+  }
+
+  const returnUrl = req.returnUrl.trim();
+  if (!isValidHttpUrl(returnUrl)) {
+    throw new Error("A valid HTTP(S) return URL is required.");
+  }
+
+  return {
+    orderId,
+    amount: Math.round(req.amount * 100) / 100,
+    currency,
+    customerName,
+    customerEmail,
+    customerPhone,
+    returnUrl,
+  };
+}
+
 export async function createCashfreeOrder(
   req: CashfreeOrderRequest
 ): Promise<CashfreeOrderResponse> {
+  const order = validateOrderRequest(req);
+
   if (IS_DEMO) {
     return {
-      orderId: req.orderId,
+      orderId: order.orderId,
       paymentSessionId: `demo_session_${Date.now()}_${Math.random()
         .toString(36)
         .slice(2)}`,
@@ -191,18 +274,20 @@ export async function createCashfreeOrder(
     };
   }
 
+  assertCashfreeCredentials();
+
   const body = {
-    order_id: req.orderId,
-    order_amount: req.amount,
-    order_currency: req.currency,
+    order_id: order.orderId,
+    order_amount: order.amount,
+    order_currency: order.currency,
     customer_details: {
-      customer_id: req.customerEmail.replace(/[^a-z0-9]/gi, "_"),
-      customer_name: req.customerName,
-      customer_email: req.customerEmail,
-      customer_phone: req.customerPhone,
+      customer_id: order.customerEmail.replace(/[^a-z0-9]/gi, "_"),
+      customer_name: order.customerName,
+      customer_email: order.customerEmail,
+      customer_phone: order.customerPhone,
     },
     order_meta: {
-      return_url: req.returnUrl,
+      return_url: order.returnUrl,
     },
   };
 
@@ -222,11 +307,23 @@ export async function createCashfreeOrder(
     throw new Error(`Cashfree API error ${res.status}: ${err}`);
   }
 
-  const data = await res.json();
+  const data = (await res.json()) as {
+    payment_session_id?: unknown;
+    cf_order_id?: unknown;
+  };
+
+  if (
+    typeof data.payment_session_id !== "string" ||
+    !data.payment_session_id ||
+    data.cf_order_id == null
+  ) {
+    throw new Error("Cashfree API returned an invalid order response.");
+  }
+
   return {
-    orderId: req.orderId,
+    orderId: order.orderId,
     paymentSessionId: data.payment_session_id,
-    cfOrderId: data.cf_order_id,
+    cfOrderId: String(data.cf_order_id),
     isDemo: false,
   };
 }
@@ -234,22 +331,35 @@ export async function createCashfreeOrder(
 export async function verifyCashfreePayment(
   orderId: string
 ): Promise<"PAID" | "PENDING" | "FAILED"> {
+  const trimmedOrderId = orderId.trim();
+  if (!trimmedOrderId) {
+    throw new Error("Order ID is required to verify payment.");
+  }
+
   if (IS_DEMO) return "PAID";
+  assertCashfreeCredentials();
 
-  const res = await fetch(`${API_BASE}/orders/${orderId}`, {
-    headers: {
-      "x-client-id": APP_ID,
-      "x-client-secret": SECRET,
-      "x-api-version": "2023-08-01",
-    },
-  });
+  try {
+    const res = await fetch(
+      `${API_BASE}/orders/${encodeURIComponent(trimmedOrderId)}`,
+      {
+        headers: {
+          "x-client-id": APP_ID,
+          "x-client-secret": SECRET,
+          "x-api-version": "2023-08-01",
+        },
+      }
+    );
 
-  if (!res.ok) return "FAILED";
-  const data = await res.json();
-  const status = data.order_status as string;
-  if (status === "PAID") return "PAID";
-  if (status === "ACTIVE") return "PENDING";
-  return "FAILED";
+    if (!res.ok) return "FAILED";
+    const data = (await res.json()) as { order_status?: unknown };
+    const status = typeof data.order_status === "string" ? data.order_status : "";
+    if (status === "PAID") return "PAID";
+    if (status === "ACTIVE") return "PENDING";
+    return "FAILED";
+  } catch {
+    return "FAILED";
+  }
 }
 
 export { IS_DEMO };
