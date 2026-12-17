@@ -12,6 +12,7 @@ import {
   SITE_TITLE,
   SITE_URL,
 } from "@/lib/site";
+import StructuredData from "@/components/StructuredData";
 import "./globals.css";
 
 const inter = Inter({
@@ -124,6 +125,7 @@ export default function RootLayout({
         className="min-h-full flex flex-col"
         style={{ fontFamily: "var(--font-inter)" }}
       >
+        <StructuredData />
         {children}
       </body>
     </html>
